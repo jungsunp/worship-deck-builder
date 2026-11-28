@@ -1,0 +1,61 @@
+# Preparer's guide — install and weekly routine
+
+For whoever prepares the Sunday worship deck. You do not need to know Python or the terminal.
+(The Sunday ProPresenter operator has a separate guide, #182.)
+
+## 1. Install (once)
+
+1. Get the project folder (`git clone https://github.com/jungsunp/worship-deck-builder`, or the
+   folder you were handed). Put `master.key` (the Keynote template) in its `templates/` folder.
+2. Double-click **`Install Worship Deck.command`**. If macOS says it can't be opened, right-click
+   it → **Open** → **Open**. It asks for your Mac password once (Homebrew) and may open Apple's
+   Command Line Tools window — finish that, then double-click the installer again.
+3. When it asks, paste your **ESV API key** (free, non-commercial: <https://api.esv.org/>).
+4. It ends with a self-check. Every line should say `OK`. Anything `MISSING` says what to do;
+   fix it and run the installer again — it is safe to re-run any time.
+
+You also need **Keynote** and **ProPresenter** installed (ProPresenter only to open the result).
+
+## 2. Open
+
+Open **Worship Deck** from `~/Applications` (or the Dock). It starts the app if it isn't
+running and opens the review page in your browser. Opening it twice is harmless. To stop it:
+`scripts/launch.sh --stop`, or just log out.
+
+## 3. The weekly routine
+
+1. **Upload** the bulletin PDF, the band lead-sheet images (찬양, and 설교후 찬양 if any) and
+   the choir lyrics text on the home page, then **Assemble**. It reads the sheets, finds the
+   lyrics on gasazip.com, looks up the Bible passages and downloads the 봉헌 hymn.
+2. **Review** — use the sidebar (or ⌘↑/⌘↓, ⌘1…⌘8) to go through each section. A song with
+   no confident lyric match shows candidates: pick the right one. Fix 교회소식 wording. Press
+   **저장 (⌘S)**.
+3. **Build** — **Keynote 덱** (~1 min, needs you logged in; leave Keynote alone meanwhile) and/or
+   **ProPresenter 덱** (seconds). Afterwards use **Keynote에서 열기** or **Finder에서 보기**.
+4. **Hand-edit** the deck in Keynote / ProPresenter as needed.
+5. **Hand over** the `data/drafts/draft-YYYY-MM-DD.probundle` to the church Mac and import it
+   in ProPresenter.
+
+### Optional: AI helpers with Claude Code
+
+If you have [Claude Code](https://claude.com/claude-code): open the install folder in it and run
+`/prep-week YYYY-MM-DD` after Assemble. It reads the sheets with vision and suggests song
+choices, section order and 교회소식 fixes. They appear in review as **제안 N** with apply
+buttons; nothing changes until you press one. Without Claude Code the app works the same.
+
+## 4. Updating
+
+Double-click **`Update Worship Deck.command`**. It fetches the latest version, re-checks
+dependencies and restarts the app. Your `data/` and `.env` are never touched.
+
+## 5. Troubleshooting
+
+| You see | Do this |
+|---|---|
+| Installer self-check `MISSING ESV API key` | Get a key at api.esv.org, put it in `.env` as `ESV_API_KEY=…`, restart the app (stop, then open). |
+| `MISSING LibreOffice` / `poppler` / `protobuf` | Run the installer again (needs internet), or `brew install --cask libreoffice` / `brew install poppler protobuf`. |
+| `MISSING Keynote template` | Put `master.key` in `templates/` (or fix `TEMPLATE_KEY` in `.env`). |
+| Opening the app does nothing / "not installed" | Run the installer again; check `logs/server.log`. |
+| Keynote build hangs or errors | Keynote must be installed and you logged in. Allow Terminal/Worship Deck to control Keynote in System Settings → Privacy & Security → Automation. |
+| "가사가 비어 있는 곡" when building | A song has no lyrics: open 찬양 in review and pick a candidate or fill it in. |
+| Port 8787 busy | Another copy is running; use that one, or set `WEB_PORT` in `.env`. |

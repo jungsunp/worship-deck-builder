@@ -219,6 +219,7 @@ The app is a local Mac app for whoever prepares the deck (epic [#272](../../issu
 It binds **loopback only** (`127.0.0.1`), is **never exposed to the network** (it handles
 member names and offering amounts), and has no login system.
 
+- **Guide:** [docs/preparer-guide.md](docs/preparer-guide.md) — install + the weekly routine.
 - **Install:** double-click `Install Worship Deck.command` (safe to re-run; it doubles as the
   repair step and ends with a dependency self-check).
 - **Run:** open `Worship Deck.app`; it starts the server if needed and opens the review page.
