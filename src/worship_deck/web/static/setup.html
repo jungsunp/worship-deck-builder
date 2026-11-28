@@ -59,6 +59,8 @@ async function load() {
   const sel = $('tpl'); sel.innerHTML = '';
   if (!s.templates.length) sel.append(new Option('(템플릿 없음 — 선택… 으로 추가)', ''));
   s.templates.forEach(t => sel.append(new Option(t, t, false, t === s.template)));
+  $('buildInfo').textContent = '현재 ' + (s.builds.bytes / 1048576).toFixed(0) + ' MB (' + s.builds.files + '개 파일)';
+  $('keepWeeks').value = s.builds.keep_weeks;
   $('deps').innerHTML = '';
   s.deps.forEach(d => {
     const row = document.createElement('div'); row.className = 'dep';
@@ -82,6 +84,12 @@ $('saveBtn').onclick = async () => {
 $('tpl').onchange = async () => {
   const r = await post('/setup/template', {name: $('tpl').value});
   say($('tplMsg'), r.ok ? '다음 Keynote 빌드부터 이 템플릿을 씁니다' : (await r.json()).detail, r.ok);
+};
+$('cleanBtn').onclick = async () => {
+  const r = await post('/setup/cleanup', {keep_weeks: $('keepWeeks').value});
+  const j = await r.json();
+  if (!r.ok) return say($('cleanMsg'), j.detail, false);
+  say($('cleanMsg'), j.deleted.length + '개 파일 삭제 (' + (j.bytes_freed / 1048576).toFixed(0) + ' MB 확보)', true); load();
 };
 $('pickBtn').onclick = () => $('tplFile').click();
 $('tplFile').onchange = async () => {

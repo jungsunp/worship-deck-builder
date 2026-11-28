@@ -22,7 +22,7 @@ from fastapi import BackgroundTasks, Body, FastAPI, File, HTTPException, UploadF
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from worship_deck import hymn, library, obs, parse, photos, pipeline, settings, store
+from worship_deck import cleanup, hymn, library, obs, parse, photos, pipeline, settings, store
 from worship_deck.bible import verses
 from worship_deck.keynote import build as keynote_build
 from worship_deck.lyrics import linebreak
@@ -34,6 +34,15 @@ from worship_deck.lyrics.choir import parse_choir_text
 from worship_deck.parse import ServiceData
 
 app = FastAPI(title="Worship Deck")
+
+
+@app.on_event("startup")
+def _prune_old_builds() -> None:
+    """Drop weekly builds past KEEP_BUILD_WEEKS (they regenerate from the run); never fails startup."""
+    try:
+        cleanup.prune()
+    except Exception:  # noqa: BLE001 - housekeeping must not stop the app from starting
+        obs.configure_logging().exception("pruning old builds failed")
 
 # Pages are static files (#131): app.py is API-only. review.html reads its date from
 # location.pathname, so one file serves every /review/{date}. Shared tokens in app.css.
@@ -202,7 +211,23 @@ def setup_status() -> dict:
         "template": settings.selected_template(),
         "templates": settings.list_templates(),
         "deps": settings.dependencies(),
+        "builds": {**cleanup.usage(), "keep_weeks": cleanup.keep_weeks()},
     }
+
+
+@app.post("/setup/cleanup")
+def setup_cleanup(payload: dict = Body(default={})) -> dict:
+    """Optionally set how many weeks of builds to keep, then prune now."""
+    if "keep_weeks" in payload:
+        try:
+            weeks = int(payload["keep_weeks"])
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400, detail="주 단위 숫자를 입력하세요")
+        if not 1 <= weeks <= 520:
+            raise HTTPException(status_code=400, detail="1~520 사이로 입력하세요")
+        settings.set_env("KEEP_BUILD_WEEKS", str(weeks))
+    result = cleanup.prune()
+    return {**result, "builds": {**cleanup.usage(), "keep_weeks": cleanup.keep_weeks()}}
 
 
 @app.post("/setup/esv")
