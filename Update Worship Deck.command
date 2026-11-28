@@ -2,7 +2,10 @@
 # Double-click to update Worship Deck (#275). Pulls the latest code, re-runs the installer's
 # dependency steps, restarts the server. Never touches data/ or .env.
 cd "$(dirname "$0")" || exit 1
-if ! git pull --ff-only; then
+# An install that follows `release` updates (or rolls back) like a launch does, minus the Sunday freeze.
+if [[ "$(git rev-parse --abbrev-ref HEAD)" == release ]]; then
+  bash scripts/auto_update.sh --now; tail -n 3 logs/update.log 2>/dev/null
+elif ! git pull --ff-only; then
   echo; echo "Update failed (see above). Your data/ and .env are untouched."
   read -r -p "Press Enter to close." _; exit 1
 fi

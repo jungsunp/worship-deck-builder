@@ -19,9 +19,10 @@
   `.command` file icons are set best-effort and may not show until Finder refreshes.
 - **Port:** this checkout's `.env` uses `WEB_PORT=8788` because your own server holds 8787.
 - **Release pipeline (one-time, GitHub):** after merging `local-app`, make sure Actions may push
-  to `release` (Settings → Actions → Workflow permissions: read and write, and no branch rule
-  blocking `release`). The first green CI run on `main` then creates the `release` branch and the
-  `installer` release. Installs follow `release`, so nothing reaches users until CI is green.
+  to `release` and force-push it (Settings → Actions → Workflow permissions: read and write, and
+  no branch rule blocking `release`). Each green CI run on `main` tags the commit (CalVer),
+  moves `release` and refreshes the `installer` zip; `gh workflow run release.yml -f tag=vX` rolls
+  back. Installs follow `release`, so nothing reaches users until CI is green.
 - **Auto-update limits:** it runs when the app opens (no background polling); an install with
   local edits to tracked files is skipped; a dependency like a new Homebrew package needs a
   re-run of the installer (the update script only handles Python deps and protobuf).

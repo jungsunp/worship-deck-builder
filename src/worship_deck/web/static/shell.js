@@ -48,6 +48,11 @@
               group('기타'), item('/history', 'clock', '지난 실행', 'history'),
               item('/perf', 'chart', '성능', 'perf'), item('/setup', 'settings', '설정', 'setup'));
 
+  // Running version (git tag, e.g. v2026.11.29) at the foot of the sidebar.
+  const ver = document.createElement('div'); ver.className = 'hint'; ver.id = 'side-version';
+  ver.style.padding = '12px 8px 2px'; side.appendChild(ver);
+  fetch('/health').then(r => r.json()).then(h => { ver.textContent = h.version || ''; }).catch(() => {});
+
   const layout = document.createElement('div'); layout.className = 'layout';
   main.before(bar, layout);
   layout.append(side, main);
