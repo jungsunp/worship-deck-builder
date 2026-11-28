@@ -469,6 +469,9 @@ function renderChips() {  // the sidebar (name kept for its callers)
     bar.appendChild(b);
     updateSide(sec);
   });
+  const set = document.createElement('a'); set.href = '/setup'; set.className = 'sideitem';
+  set.style.textDecoration = 'none'; set.style.color = 'inherit';
+  set.textContent = '⚙ 설정'; bar.appendChild(set);  // setup page (#283)
   select(location.hash.slice(1) || curKey);
 }
 document.getElementById('side').addEventListener('keydown', e => {
