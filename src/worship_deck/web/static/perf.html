@@ -5,22 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Worship Deck — 성능</title>
 <link rel="icon" href="/static/favicon.svg">
-<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/app.css?v=284">
 <style>
-  a { color: var(--blue); }
-  .nav { display: flex; gap: 1rem; align-items: center; }
-  .hint { color: var(--gray-600); font-size: 0.85rem; }
   .run-group { margin-bottom: 1.5rem; }
   .run-group h2 { font-size: 1rem; font-weight: 600; margin: 0 0 0.5rem; }
-  .phase-card { background: var(--gray-50, #f9f9f9); border: 1px solid var(--gray-100);
+  .phase-card { background: var(--bg-elev); border: 1px solid var(--gray-100);
                 border-radius: var(--radius); padding: 0.75rem; margin-bottom: 0.5rem; }
   .phase-header { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; }
   .phase-badge { font-size: 0.8rem; font-weight: 700; padding: 0.2rem 0.5rem;
                  border-radius: 4px; text-transform: uppercase; }
-  .phase-badge.assemble { background: #dbeafe; color: #1d4ed8; }
-  .phase-badge.build { background: #dcfce7; color: #15803d; }
-  .phase-badge.build_pro { background: #ede9fe; color: #6d28d9; }
-  .phase-badge.err { background: #fee2e2; color: #b91c1c; }
+  .phase-badge.assemble { background: var(--tint-blue); color: var(--tint-blue-fg); }
+  .phase-badge.build { background: var(--tint-green); color: var(--tint-green-fg); }
+  .phase-badge.build_pro { background: var(--tint-purple); color: var(--tint-purple-fg); }
+  .phase-badge.err { background: var(--tint-red); color: var(--tint-red-fg); }
   .phase-total { font-size: 0.95rem; font-weight: 600; }
   .phase-ts { font-size: 0.8rem; color: var(--gray-600); margin-left: auto; }
   .bar { display: flex; height: 18px; border-radius: 4px; overflow: hidden;
@@ -38,7 +35,7 @@
                 margin-right: 3px; vertical-align: middle; }
   .err-msg { color: var(--red); font-size: 0.85rem; margin-top: 0.25rem; }
   .charts { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
-  .chart-card { flex: 1 1 280px; background: var(--gray-50, #f9f9f9);
+  .chart-card { flex: 1 1 280px; background: var(--bg-elev);
                 border: 1px solid var(--gray-100); border-radius: var(--radius); padding: 0.75rem; }
   .chart-card h3 { font-size: 0.9rem; font-weight: 600; margin: 0 0 0.5rem;
                    display: flex; align-items: baseline; gap: 0.5rem; }
@@ -49,11 +46,12 @@
   .trend .baseline { stroke: var(--gray-300); stroke-width: 1; }
 </style>
 </head>
-<body>
-<div class="nav"><a href="/">← 홈</a><a href="/history">지난 실행</a></div>
-<h1>성능 대시보드</h1>
+<body data-page="perf" data-title="성능">
+<main>
 <div id="charts" class="charts"></div>
 <div id="content"><p class="hint">불러오는 중…</p></div>
+</main>
+<script src="/static/shell.js?v=284"></script>
 <script>
 function fmtDur(s) {
   const m = Math.floor(s / 60), sec = Math.round(s % 60);
@@ -216,10 +214,10 @@ async function load() {
     return;
   }
   charts.innerHTML = '';
-  charts.appendChild(renderTrend(trendSeries(data.runs, 'assemble'), 'Assemble 시간', '#1d4ed8'));
-  charts.appendChild(renderTrend(trendSeries(data.runs, 'build'), 'Build 시간 (Keynote)', '#15803d'));
+  charts.appendChild(renderTrend(trendSeries(data.runs, 'assemble'), 'Assemble 시간', '#3b82f6'));
+  charts.appendChild(renderTrend(trendSeries(data.runs, 'build'), 'Build 시간 (Keynote)', '#22c55e'));
   // Its own trend: a ~2s .pro serialize averaged into the ~90s Keynote build says nothing (#180).
-  charts.appendChild(renderTrend(trendSeries(data.runs, 'build_pro'), 'Build 시간 (ProPresenter)', '#6d28d9'));
+  charts.appendChild(renderTrend(trendSeries(data.runs, 'build_pro'), 'Build 시간 (ProPresenter)', '#8b5cf6'));
 
   el.innerHTML = '';
   // Group by service_date, newest service date first (a recent rebuild of an old date

@@ -953,8 +953,10 @@ def test_list_runs_pdfs_lists_built_drafts(_runs, tmp_path, monkeypatch) -> None
     }
 
 
-def test_index_shows_runs_section() -> None:
-    assert 'id="runs"' in client.get("/").text
+def test_index_uses_shared_shell() -> None:
+    """Every page wears the same sidebar shell (#284); past runs live in it, not on the home page."""
+    text = client.get("/").text
+    assert 'data-page="home"' in text and "/static/shell.js" in text
 
 
 def test_get_run_returns_saved_data(_runs) -> None:

@@ -5,41 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Worship Deck — 검토</title>
 <link rel="icon" href="/static/favicon.svg">
-<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/app.css?v=284">
 <style>
-  /* Desktop app layout (#280): toolbar on top, section sidebar left, one section at a time. */
-  body { padding: 0; }
   input, textarea, select { font-size: 14px; }
-  .toolbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center;
-             gap: var(--space-4); padding: var(--space-2) var(--space-4); background: #fff;
-             border-bottom: 1px solid var(--gray-200); }
-  .toolbar h1 { margin: 0; font-size: 1.1rem; white-space: nowrap; }
-  .toolbar .stepper { flex: 1; margin: 0; min-width: 0; }
-  .tbbtns { display: flex; gap: var(--space-2); flex: none; }
-  .tbbtns button { padding: 0.45rem 0.9rem; font-size: 0.95rem; border-radius: var(--radius);
-                   border: 1px solid var(--green); background: var(--green); color: #fff; cursor: pointer; }
-  .tbbtns button:disabled { opacity: 0.45; cursor: default; }
-  .tbbtns .secondary { background: #fff; color: var(--green); }
-  .layout { display: grid; grid-template-columns: 210px minmax(0, 1fr); align-items: start; }
-  #side { position: sticky; top: 56px; height: calc(100vh - 56px); overflow-y: auto;
-          border-right: 1px solid var(--gray-200); padding: var(--space-2) 0; box-sizing: border-box; }
-  .sideitem { display: flex; align-items: center; justify-content: space-between; width: 100%;
-              padding: 0.55rem var(--space-4); border: 0; border-left: 3px solid transparent;
-              background: none; font-size: 0.95rem; text-align: left; cursor: pointer; }
-  .sideitem:hover { background: #f5f5f5; }
-  .sideitem.sel { background: #eef4ff; border-left-color: var(--blue); font-weight: 600; }
-  .sideitem .sb { font-size: 0.8rem; color: var(--gray-600); }
-  .sideitem .sb.ok { color: var(--green); } .sideitem .sb.edit { color: var(--blue); }
-  .sideitem .sb.warn { color: var(--amber); } .sideitem .sb.sug { color: var(--purple); font-weight: 600; }
-  main { padding: var(--space-4) var(--space-6); max-width: 960px; min-width: 0; }
+  #side-review .sideitem .sb { min-width: 1em; justify-content: flex-end; }
   .secnav { display: flex; justify-content: space-between; margin: var(--space-2) 0; }
   .secnav button { padding: 0.4rem 0.9rem; border: 1px solid var(--gray-200);
-                   border-radius: var(--radius); background: #fff; color: var(--blue); cursor: pointer; }
+                   border-radius: var(--radius); background: var(--bg-elev); color: var(--blue); cursor: pointer; }
   #order .row, #order .seccard { display: none; }
   #order .seccard.sel { display: block; }
   .sechead { cursor: default; }
   .sechead .caret { display: none; }
-  .hint { color: var(--gray-600); font-size: 0.85rem; margin: 0.25rem 0 0.75rem; }
   /* Worship-order rows that carry no editor (기도, 축도, …) stay as plain compact rows. */
   .row { border: 1px solid var(--gray-100); border-radius: var(--radius);
          padding: 0.5rem 0.75rem; margin: 0.5rem 0; }
@@ -58,21 +34,21 @@
   .song .hd { display: flex; align-items: center; gap: 0.5rem; }
   .song .hd input { flex: 1; width: auto; min-width: 0; }
   .song .hd button { width: auto; padding: 0.3rem 0.6rem; font-size: 1rem; border: 0;
-                     border-radius: var(--radius); background: var(--blue); color: #fff; }
+                     border-radius: var(--radius); background: var(--blue); color: var(--on-accent); }
   .song .libsave { width: auto; margin-top: 0.5rem; padding: 0.5rem 0.8rem; font-size: 0.95rem;
                    border: 1px solid var(--green); border-radius: var(--radius);
-                   background: #fff; color: var(--green); }
+                   background: var(--bg-elev); color: var(--green); }
   /* 찬양 medley: one tab per song, panels stay in DOM (hidden) so save sees all edits. */
   .tabs { display: flex; gap: 0.4rem; overflow-x: auto; -webkit-overflow-scrolling: touch;
           margin-top: 0.5rem; }
   .tab { flex: none; max-width: 12em; overflow: hidden; text-overflow: ellipsis;
          white-space: nowrap; padding: 0.45rem 0.8rem; font-size: 0.95rem;
-         border: 1px solid var(--gray-200); border-radius: 999px; background: #fff; }
-  .tab.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+         border: 1px solid var(--gray-200); border-radius: 999px; background: var(--bg-elev); }
+  .tab.active { background: var(--blue); border-color: var(--blue); color: var(--on-accent); }
   .tab.addsong { border-style: dashed; color: var(--gray-700); }
   /* 찬양 sections + arrangement (#113): operator-labeled section cards, then a typed play-order. */
   .lcard { border: 1px solid var(--gray-200); border-radius: var(--radius); padding: 0.5rem;
-           margin-top: 0.5rem; background: #fff; }
+           margin-top: 0.5rem; background: var(--bg-elev); }
   /* Auto-grows to the full lyrics (so selection is easy) but stays drag-resizable. */
   .lcard textarea { resize: vertical; overflow: auto; }
   .cardhd { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.4rem; }
@@ -84,10 +60,10 @@
   .cardhd button.x { color: var(--red); }
   .splitbtn { width: auto; margin-top: 0.4rem; padding: 0.35rem 0.9rem; font-size: 0.85rem;
               border: 1px solid var(--green); border-radius: var(--radius);
-              background: #fff; color: var(--green); cursor: pointer; }
+              background: var(--bg-elev); color: var(--green); cursor: pointer; }
   .addcard { width: auto; margin-top: 0.5rem; padding: 0.4rem 0.8rem; font-size: 0.9rem;
              border: 1px dashed var(--gray-300); border-radius: var(--radius);
-             background: #fff; color: var(--gray-700); }
+             background: var(--bg-elev); color: var(--gray-700); }
   /* Lyric provenance badge (#200): gasazip match (green, with score) vs unresolved lookup (red). */
   .provrow { margin: 0.4rem 0; }
   .prov { display: inline-block; padding: 0.2rem 0.6rem; font-size: 0.85rem;
@@ -100,34 +76,34 @@
   .titlechips { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0.3rem 0; }
   .titlechip { width: auto; padding: 0.2rem 0.6rem; font-size: 0.8rem; flex: none;
                border: 1px dashed var(--gray-300); border-radius: 999px;
-               background: #fff; color: var(--gray-700); cursor: pointer; }
+               background: var(--bg-elev); color: var(--gray-700); cursor: pointer; }
   /* Re-search (#203): 재검색 button + inline gasazip candidate picker under the song card. */
   .research { width: auto; margin-left: auto; padding: 0.35rem 0.9rem; font-size: 0.85rem;
-              border: 0; border-radius: var(--radius); background: var(--blue); color: #fff;
+              border: 0; border-radius: var(--radius); background: var(--blue); color: var(--on-accent);
               cursor: pointer; flex: none; }
   .research[disabled] { background: var(--gray-400); }
   .provrow { display: flex; align-items: center; gap: 0.5rem; }
   .candlist { margin: 0.5rem 0; display: grid; gap: 0.5rem; }
   .candmsg { color: var(--gray-600); font-size: 0.9rem; }
   .cand { border: 1px solid var(--gray-200); border-radius: var(--radius); padding: 0.6rem;
-          background: var(--gray-050, #fafafa); }
+          background: var(--gray-050); }
   .cand .candhd { display: flex; align-items: center; gap: 0.5rem; }
   .cand .candtitle { font-weight: 600; }
   .cand .candmeta { color: var(--gray-600); font-size: 0.85rem; }
   .cand .candpick { width: auto; margin-left: auto; padding: 0.35rem 0.9rem; font-size: 0.85rem;
                     border: 1px solid var(--green); border-radius: var(--radius);
-                    background: #fff; color: var(--green); cursor: pointer; flex: none; }
+                    background: var(--bg-elev); color: var(--green); cursor: pointer; flex: none; }
   .cand .candprev { margin-top: 0.3rem; color: var(--gray-600); font-size: 0.85rem;
                     white-space: pre-wrap; }
   /* /prep-week suggestion (#209): Claude's read of the sheet, applied only on tap. */
   .sugg { border: 1px solid var(--purple); border-radius: var(--radius); padding: 0.6rem;
-          margin: 0.5rem 0; background: #faf5ff; }
+          margin: 0.5rem 0; background: var(--tint-purple); }
   .sugg .sugghd { display: flex; align-items: center; gap: 0.5rem; }
   .sugg .suggtitle { font-weight: 600; color: var(--purple); }
   .sugg .suggmeta { color: var(--gray-600); font-size: 0.85rem; }
   .sugg .suggapply { width: auto; margin-left: auto; padding: 0.35rem 0.9rem; font-size: 0.85rem;
                      border: 0; border-radius: var(--radius); background: var(--purple);
-                     color: #fff; cursor: pointer; flex: none; }
+                     color: var(--on-accent); cursor: pointer; flex: none; }
   .sugg .suggline { margin-top: 0.3rem; font-size: 0.85rem; white-space: pre-wrap; }
   .sugg .suggwarn { margin-top: 0.3rem; font-size: 0.85rem; color: var(--amber); }
   .sugg .suggapply:disabled { background: var(--gray-200); color: var(--gray-600); cursor: default; }
@@ -137,18 +113,18 @@
   .sugg .annedit { display: flex; gap: 0.5rem; align-items: flex-start; margin-top: 0.35rem;
                    font-size: 0.85rem; }
   .sugg .anntag { flex: none; border-radius: 999px; padding: 0.05rem 0.45rem; font-size: 0.75rem;
-                  background: #ede9fe; color: var(--purple); }
+                  background: var(--tint-purple); color: var(--purple); }
   .sugg .anntag.style { background: var(--gray-100); color: var(--gray-600); }
   .sugg .anndiff { flex: 1; white-space: pre-wrap; word-break: break-all; }
   .sugg .anndiff .ctx, .sugg .anndiff .why { color: var(--gray-600); }
   .sugg .anndiff .why { display: block; }
-  .sugg .anndiff del { color: var(--red); background: #fee2e2; }
+  .sugg .anndiff del { color: var(--red); background: var(--tint-red); }
   /* 교회소식: one tab per item; its suggestion bubble sits right above its editor. */
   .annpanel { margin-top: 0.5rem; }
   .annpanel .annsugg { margin: 0 0 0.4rem; }
   .tab.hassugg::after { content: ' ●'; color: var(--purple); }
-  .tab.active.hassugg::after { color: #fff; }
-  .sugg .anndiff ins { color: #166534; background: #dcfce7; text-decoration: none; }
+  .tab.active.hassugg::after { color: var(--on-accent); }
+  .sugg .anndiff ins { color: var(--tint-green-fg); background: var(--tint-green); text-decoration: none; }
   .arr { margin-top: 0.8rem; }
   .arrhint { color: var(--gray-600); font-size: 0.85rem; margin-bottom: 0.4rem; }
   .arrhint b { color: var(--gray-700); }
@@ -158,18 +134,18 @@
   .flow { display: flex; flex-wrap: wrap; gap: 0.55rem 0.5rem; align-items: center; min-height: 2rem; }
   .flowempty { color: var(--gray-500); font-size: 0.85rem; }
   .fchip { position: relative; display: inline-flex; align-items: center; border: 1px solid var(--blue);
-           border-radius: 999px; background: var(--blue); color: #fff; padding: 0.05rem 0.7rem 0.05rem 0.15rem; }
+           border-radius: 999px; background: var(--blue); color: var(--on-accent); padding: 0.05rem 0.7rem 0.05rem 0.15rem; }
   .fchip.dragging { opacity: 0.5; }
-  .fchip .grip { cursor: grab; touch-action: none; color: rgba(255,255,255,0.8); font-size: 0.9rem;
+  .fchip .grip { cursor: grab; touch-action: none; color: var(--on-accent); font-size: 0.9rem;
                  padding: 0.3rem 0.25rem 0.3rem 0.4rem; line-height: 1; user-select: none; }
   .fchip .lab { font-weight: 600; padding: 0 0.1rem; font-size: 0.95rem; }
   .fchip .rm { position: absolute; top: -0.45rem; right: -0.45rem; width: 1.05rem; height: 1.05rem;
-               padding: 0; border-radius: 999px; background: var(--red); color: #fff; border: 1px solid #fff;
+               padding: 0; border-radius: 999px; background: var(--red); color: var(--on-accent); border: 1px solid var(--bg);
                font-size: 0.7rem; line-height: 1rem; text-align: center; }
   .picklabel { font-size: 0.8rem; color: var(--gray-600); margin: 0.5rem 0 0.2rem; }
   .pick { margin-top: 0.2rem; display: flex; flex-wrap: wrap; gap: 0.3rem; }
   .pick button { width: auto; padding: 0.3rem 0.7rem; font-size: 0.95rem; font-weight: 600;
-                 border: 1px solid var(--blue); border-radius: 999px; background: #fff;
+                 border: 1px solid var(--blue); border-radius: 999px; background: var(--bg-elev);
                  color: var(--blue); }
   .arrout { color: var(--gray-600); font-size: 0.85rem; margin-top: 0.4rem; }
   .arrwarn { color: var(--red); font-size: 0.85rem; margin-top: 0.3rem; }
@@ -186,24 +162,18 @@
   .hymnthumb img { display: block; width: 100%; }
   .hymnthumb.dropped { border-color: var(--gray-200); opacity: 0.5; filter: grayscale(1); }
   .hymnthumb .badge { position: absolute; top: 0; right: 0; padding: 0.1rem 0.4rem;
-                      font-size: 0.75rem; color: #fff; background: var(--green); }
+                      font-size: 0.75rem; color: var(--on-accent); background: var(--green); }
   .hymnthumb.dropped .badge { background: var(--gray-500); }
   .hymnthumb .vlabel { position: absolute; left: 0; bottom: 0; padding: 0.1rem 0.4rem;
     background: rgba(0,0,0,0.65); color: #fff; font-size: 0.8rem; }
   .hymnwarn { margin-top: 0.4rem; padding: 0.4rem 0.6rem; border-radius: 6px; font-size: 0.85rem;
-    background: #fff4d6; color: #7a5300; border: 1px solid #f0c96a; }
+    background: var(--tint-amber); color: var(--tint-amber-fg); border: 1px solid var(--tint-amber-line); }
   .hymncount { color: var(--gray-600); font-size: 0.85rem; margin-top: 0.4rem; }
   #status { color: var(--gray-600); white-space: pre-wrap; }
   #status.err { color: var(--red); border-color: var(--red); }
-  .pdf-link { display: inline-block; margin-top: 0.5rem; padding: 0.5rem 0;
-              color: var(--blue); font-weight: 600; text-decoration: underline; }
+  #status .btn { margin: 0.5rem 0.5rem 0 0; text-decoration: none; }
   /* Both builds are purple so they read as a pair; Keynote (the fallback that still runs the
      service) is filled, ProPresenter outlined — 저장 stays the green .secondary beside them. */
-  .tbbtns #generate { background: var(--purple); }
-  .tbbtns #generate:disabled { background: #c4b5fd; }
-  .tbbtns #generatePro { background: #fff; color: var(--purple);
-                            border: 1px solid var(--purple); }
-  .tbbtns #generatePro:disabled { background: #fff; color: #c4b5fd; border-color: #c4b5fd; }
   a { color: var(--blue); }
   /* 교회소식 photo collage uploads: thumbnails with reorder/delete */
   .photogrid { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
@@ -211,40 +181,35 @@
                 border-radius: 6px; overflow: hidden; }
   .photothumb img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
   .photothumb .num { position: absolute; top: 0; left: 0; padding: 0.1rem 0.45rem;
-                     font-size: 0.75rem; color: #fff; background: var(--blue); }
+                     font-size: 0.75rem; color: var(--on-accent); background: var(--blue); }
   .photothumb .acts { display: flex; }
   .photothumb .acts button { flex: 1; padding: 0.35rem 0; font-size: 1rem; border: 0;
-                             border-top: 1px solid var(--gray-200); background: #fff; }
+                             border-top: 1px solid var(--gray-200); background: var(--bg-elev); }
   .photothumb .acts .del { color: var(--red); }
   .photoadd { width: auto; padding: 0.5rem 1rem; font-size: 0.95rem; border: 1px solid var(--blue);
-              border-radius: var(--radius); background: #fff; color: var(--blue); cursor: pointer; }
+              border-radius: var(--radius); background: var(--bg-elev); color: var(--blue); cursor: pointer; }
   .photomsg { color: var(--gray-600); font-size: 0.85rem; margin-top: 0.4rem; }
   .photomsg.err { color: var(--red); }
   select#photoAfter { font-size: 1rem; padding: 0.4rem; }
 </style>
 </head>
-<body>
-<header class="toolbar">
-<a href="/">← 홈</a>
-<img src="/static/favicon.svg" alt="" width="30" height="30">
-<h1><span id="date"></span> 검토</h1>
-<div class="stepper">
-  <span class="step" data-step="upload"><span class="dot">○</span>업로드</span>
-  <span class="sep"></span>
-  <span class="step" data-step="assemble"><span class="dot">○</span>Assemble</span>
-  <span class="sep"></span>
-  <span class="step" data-step="review"><span class="dot">○</span>검토</span>
-  <span class="sep"></span>
-  <span class="step" data-step="build"><span class="dot">○</span>빌드</span>
+<body data-page="review">
+<div id="tb-extra" hidden>
+  <div class="stepper">
+    <span class="step" data-step="upload"><span class="dot"></span>업로드</span>
+    <span class="sep"></span>
+    <span class="step" data-step="assemble"><span class="dot"></span>Assemble</span>
+    <span class="sep"></span>
+    <span class="step" data-step="review"><span class="dot"></span>검토</span>
+    <span class="sep"></span>
+    <span class="step" data-step="build"><span class="dot"></span>빌드</span>
+  </div>
 </div>
-<div class="tbbtns">
-  <button type="button" class="secondary" id="save" onclick="save()" title="⌘S">저장 ⌘S</button>
-  <button type="button" id="generate" onclick="generate('keynote')">Keynote 덱</button>
-  <button type="button" id="generatePro" onclick="generate('pro')">ProPresenter 덱</button>
+<div class="tbbtns" id="tb-actions">
+  <button type="button" class="btn" id="save" onclick="save()" title="⌘S">저장 ⌘S</button>
+  <button type="button" class="btn build" id="generate" onclick="generate('keynote')">Keynote 덱</button>
+  <button type="button" class="btn build outline" id="generatePro" onclick="generate('pro')">ProPresenter 덱</button>
 </div>
-</header>
-<div class="layout">
-<nav id="side" aria-label="섹션"></nav>
 <main>
 <div class="card" id="status" hidden></div>
 <div class="card warn" id="warnCard" hidden></div>
@@ -252,11 +217,11 @@
 <div id="order"></div>
 <div class="secnav" id="navBottom"></div>
 </main>
-</div>
+<script src="/static/shell.js?v=284"></script>
 <script>
 const date = location.pathname.split('/').pop();
 const dm = date.match(/^\d{4}-(\d{2})-(\d{2})$/);
-document.getElementById('date').textContent = dm ? Number(dm[1]) + '월 ' + Number(dm[2]) + '일' : date;
+document.getElementById('tbTitle').textContent = (dm ? Number(dm[1]) + '월 ' + Number(dm[2]) + '일' : date) + ' 검토';
 let run = null;
 let suggestions = {};  // /prep-week sidecar (#209); {} on weeks without a Claude session
 
@@ -264,11 +229,9 @@ function fmtDur(s) {
   const m = Math.floor(s / 60), sec = Math.round(s % 60);
   return m ? m + '분 ' + sec + '초' : sec + '초';
 }
-const DOTS = {empty: '○', active: '◐', done: '●', error: '✕'};
 function setStep(name, state) {
   const el = document.querySelector('.step[data-step="' + name + '"]');
   el.className = 'step' + (state === 'empty' ? '' : ' ' + state);
-  el.querySelector('.dot').textContent = DOTS[state];
 }
 setStep('upload', 'done'); setStep('assemble', 'done'); setStep('review', 'active');
 
@@ -281,13 +244,13 @@ function showStatus(text, isErr) {
 function showWarn(text) {
   const el = document.getElementById('warnCard');
   el.hidden = false;
-  el.textContent = text.split('\n').map(w => '⚠ ' + w).join('\n');
+  el.textContent = text;
   el.scrollIntoView({behavior: 'smooth', block: 'center'});
 }
 
 async function load() {
   const r = await fetch('/runs/' + date);
-  if (!r.ok) { showStatus('✕ 불러오기 오류: ' + r.status, true); return; }
+  if (!r.ok) { showStatus('불러오기 오류: ' + r.status, true); return; }
   run = await r.json();
   try { customLabels = (await (await fetch('/api/labels')).json()).labels || []; } catch (e) { /* offline: dropdown still has the defaults */ }
   try { suggestions = await (await fetch('/runs/' + date + '/suggest')).json(); } catch (e) { /* no sidecar shown */ }
@@ -398,9 +361,9 @@ function sectionCard(sec, row) {
 }
 
 function setBadge(el, sec) {
-  if (edited[sec.key]) { el.className = 'badge edit'; el.textContent = '✎'; }
-  else if (sec.missing()) { el.className = 'badge warn'; el.textContent = '⚠'; }
-  else { el.className = 'badge ok'; el.textContent = '✓'; }
+  if (edited[sec.key]) { el.className = 'badge edit'; el.replaceChildren(icon('edit')); }
+  else if (sec.missing()) { el.className = 'badge warn'; el.replaceChildren(icon('warn')); }
+  else { el.className = 'badge ok'; el.replaceChildren(icon('check')); }
   updateSide(sec);
 }
 // Sidebar status (#280): 제안 N pending /prep-week suggestions, ✎ edited, 없음 missing, ✓ done.
@@ -409,13 +372,13 @@ function sugCount(key) {
   return k ? (suggestions[k] || []).length : 0;
 }
 function updateSide(sec) {
-  const el = document.querySelector('#side [data-key="' + sec.key + '"] .sb');
+  const el = document.querySelector('#side-review [data-key="' + sec.key + '"] .sb');
   if (!el) return;
   const n = sugCount(sec.key);
-  if (edited[sec.key]) { el.className = 'sb edit'; el.textContent = '✎'; }
+  if (edited[sec.key]) { el.className = 'sb edit'; el.replaceChildren(icon('edit')); }
   else if (sec.missing()) { el.className = 'sb warn'; el.textContent = '없음'; }
   else if (n) { el.className = 'sb sug'; el.textContent = '제안 ' + n; }
-  else { el.className = 'sb ok'; el.textContent = '✓'; }
+  else { el.className = 'sb ok'; el.replaceChildren(icon('check')); }
 }
 function markEdited(key) {
   if (edited[key]) return;
@@ -436,7 +399,7 @@ function select(key, push = true) {
   if (!keys.includes(key)) key = keys[0];
   curKey = key;
   document.querySelectorAll('#order .seccard').forEach(c => c.classList.toggle('sel', c.id === 'sec-' + key));
-  document.querySelectorAll('#side .sideitem').forEach(b => b.classList.toggle('sel', b.dataset.key === key));
+  document.querySelectorAll('#side-review .sideitem').forEach(b => b.classList.toggle('sel', b.dataset.key === key));
   if (push && location.hash !== '#' + key) history.replaceState(null, '', '#' + key);
   const i = keys.indexOf(key);
   const nav = (host, top) => {
@@ -444,8 +407,8 @@ function select(key, push = true) {
     const mk = (k, txt) => { const b = document.createElement('button'); b.type = 'button';
       b.textContent = txt; b.onclick = () => select(k); return b; };
     const label = k => document.querySelector('#sec-' + k + ' .part').textContent;
-    host.append(i > 0 ? mk(keys[i - 1], '← 이전: ' + label(keys[i - 1])) : document.createElement('span'),
-                i < keys.length - 1 ? mk(keys[i + 1], '다음: ' + label(keys[i + 1]) + ' →') : document.createElement('span'));
+    host.append(i > 0 ? mk(keys[i - 1], '이전: ' + label(keys[i - 1])) : document.createElement('span'),
+                i < keys.length - 1 ? mk(keys[i + 1], '다음: ' + label(keys[i + 1])) : document.createElement('span'));
   };
   nav(document.getElementById('navTop')); nav(document.getElementById('navBottom'));
   growVisible();
@@ -455,29 +418,27 @@ function step(delta) {
   const keys = cardKeys(); const i = keys.indexOf(curKey) + delta;
   if (i >= 0 && i < keys.length) select(keys[i]);
 }
-function renderChips() {  // the sidebar (name kept for its callers)
-  const bar = document.getElementById('side');
+function renderChips() {  // the 검토 group of the sidebar (name kept for its callers)
+  const bar = document.getElementById('side-review');
   bar.innerHTML = '';
   document.querySelectorAll('#order .seccard').forEach(card => {
     const sec = SECTIONS.find(s => 'sec-' + s.key === card.id);
     const b = document.createElement('button'); b.type = 'button'; b.className = 'sideitem';
     b.dataset.key = sec.key;
-    const t = document.createElement('span'); t.textContent = card.querySelector('.part').textContent;
+    const t = document.createElement('span'); t.className = 'lbl'; t.textContent = card.querySelector('.part').textContent;
     const sb = document.createElement('span'); sb.className = 'sb';
     b.append(t, sb);
     b.onclick = () => select(sec.key);
     bar.appendChild(b);
     updateSide(sec);
   });
-  const set = document.createElement('a'); set.href = '/setup'; set.className = 'sideitem';
-  set.style.textDecoration = 'none'; set.style.color = 'inherit';
-  set.textContent = '⚙ 설정'; bar.appendChild(set);  // setup page (#283)
   select(location.hash.slice(1) || curKey);
 }
 document.getElementById('side').addEventListener('keydown', e => {
   if (e.metaKey || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
+  if (!e.target.closest('#side-review')) return;
   e.preventDefault(); step(e.key === 'ArrowDown' ? 1 : -1);
-  const b = document.querySelector('#side .sideitem.sel'); if (b) b.focus();
+  const b = document.querySelector('#side-review .sideitem.sel'); if (b) b.focus();
 });
 window.addEventListener('keydown', e => {
   if (!e.metaKey || e.altKey || e.ctrlKey) return;
@@ -714,7 +675,7 @@ function appendSuggestion(sd, song, s) {
   }
   if (g.marks) line('악보 표기: ' + g.marks);
   if (g.note) line(g.note);
-  (g.warnings || []).forEach(w => line('⚠ ' + w, 'suggwarn'));
+  (g.warnings || []).forEach(w => line(w, 'suggwarn'));
   sd.appendChild(box);
 }
 
@@ -807,7 +768,7 @@ async function applyCandidate(ref, c, list) {
     method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({song_id: c.song_id, title: c.title, artist: c.artist}),
   });
-  if (!r.ok) { showStatus('✕ 가사 적용 오류: ' + r.status, true); return; }
+  if (!r.ok) { showStatus('가사 적용 오류: ' + r.status, true); return; }
   const {lines, sections, arrangement} = await r.json();
   syncFromDom();
   const song = songByRef(ref);
@@ -1008,7 +969,7 @@ function renderArrangement(host, s) {
   let total = 0; const unknown = [];
   played.forEach(l => { const lines = byLabel[(l || '').toUpperCase()]; if (lines === undefined) { if (l) unknown.push(l); return; } total += chunkCountLines(lines); });
   out.textContent = '→ 가사 슬라이드 ' + total + '장';
-  warn.textContent = unknown.length ? '⚠ 모르는 라벨: ' + [...new Set(unknown)].join(', ') : '';
+  warn.textContent = unknown.length ? '모르는 라벨: ' + [...new Set(unknown)].join(', ') : '';
 }
 
 // Choir / confession lyrics arrive via the home-page inputs at assemble (#109); here the
@@ -1052,13 +1013,13 @@ async function saveToLibrary(ref, url, btn) {
   const composer = get('input[data-kind="' + ref + '-composer"]') || song.composer || '';
   const secs = song.sections || [];
   const lines = secs.flatMap((sec, i) => i ? [''].concat(sec.lines) : sec.lines);
-  if (!title) { showStatus('✕ 곡 제목을 입력해야 저장할 수 있습니다', true); return; }
+  if (!title) { showStatus('곡 제목을 입력해야 저장할 수 있습니다', true); return; }
   // Persist the labeled section cards + 진행순서 so a picked/matched song comes back pre-split.
   const r = await fetch(url, {
     method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({title, composer, lines, sections: secs, arrangement: song.arrangement || ''}),
   });
-  btn.textContent = r.ok ? '라이브러리에 저장됨 ✓' : '저장 ✕';
+  btn.textContent = r.ok ? '라이브러리에 저장됨' : '저장 실패';
   setTimeout(() => { btn.textContent = '라이브러리에 저장'; }, 3000);
 }
 
@@ -1376,18 +1337,18 @@ async function uploadPhotos(input) {
     const r = await fetch('/runs/' + date + '/photos', {method: 'POST', body: fd});
     if (!r.ok) {
       let d = ''; try { d = (await r.json()).detail || ''; } catch (e) { /* non-JSON error */ }
-      photoMsg('✕ ' + (files[i].name || '사진') + ': ' + (d || r.status), true);
+      photoMsg( (files[i].name || '사진') + ': ' + (d || r.status), true);
       return;
     }
     applyPhotoState(await r.json());
   }
-  photoMsg('✓ ' + files.length + '장 추가됨');
+  photoMsg( files.length + '장 추가됨');
   markEdited('announce');
 }
 async function deletePhoto(name) {
   const r = await fetch('/runs/' + date + '/photos/' + encodeURIComponent(name), {method: 'DELETE'});
   if (r.ok) { applyPhotoState(await r.json()); markEdited('announce'); }
-  else photoMsg('✕ 삭제 실패: ' + r.status, true);
+  else photoMsg('삭제 실패: ' + r.status, true);
 }
 async function movePhoto(i, d) {
   const names = (run.announcement_photos || []).map(photoName);
@@ -1397,7 +1358,7 @@ async function movePhoto(i, d) {
   const r = await fetch('/runs/' + date + '/photos/order', {
     method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({order: names})});
   if (r.ok) { applyPhotoState(await r.json()); markEdited('announce'); }
-  else photoMsg('✕ 순서 변경 실패: ' + r.status, true);
+  else photoMsg('순서 변경 실패: ' + r.status, true);
 }
 
 // Korean block first, then English — reviewing each translation as one run of text is
@@ -1548,7 +1509,7 @@ function saveLabel(t) {
   const b = document.getElementById('save');
   b.textContent = t;
   clearTimeout(_saveTimer);
-  _saveTimer = setTimeout(() => { b.textContent = '저장'; }, 3000);
+  _saveTimer = setTimeout(() => { b.textContent = '저장 ⌘S'; }, 3000);
 }
 
 async function save() {
@@ -1556,12 +1517,12 @@ async function save() {
   const r = await fetch('/runs/' + date, {
     method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(run),
   });
-  if (!r.ok) { saveLabel('저장 ✕'); showStatus('✕ 저장 오류: ' + r.status, true); return false; }
+  if (!r.ok) { saveLabel('저장 실패'); showStatus('저장 오류: ' + r.status, true); return false; }
   const body = await r.json();
   if (body.warnings && body.warnings.length) showWarn(body.warnings.join('\n'));
   else document.getElementById('warnCard').hidden = true;
   document.getElementById('status').hidden = true;
-  saveLabel('저장 ✓');
+  saveLabel('저장됨');
   await load();  // re-render so freshly looked-up extra sermon verses preview (#114)
   return true;
 }
@@ -1576,14 +1537,14 @@ async function generate(target) {
   if (!(await save())) return;
   btns.forEach(b => b.disabled = true);  // one build at a time: the status is keyed by date only
   setStep('review', 'done'); setStep('build', 'active');
-  showStatus('◐ ' + BUILD_APP[target] + ' 덱 생성 중…'
+  showStatus(BUILD_APP[target] + ' 덱 생성 중…'
              + (target === 'keynote' ? ' (Mac에서 1분쯤 걸립니다)' : ''));
   window.scrollTo({top: 0, behavior: 'smooth'});
   const r = await fetch('/runs/' + date + '/build?target=' + target, {method: 'POST'});
   const body = await r.json();
   if (!r.ok) {
     setStep('build', 'error');
-    showStatus('✕ 빌드 오류: ' + (body.detail || r.status), true);
+    showStatus('빌드 오류: ' + (body.detail || r.status), true);
     btns.forEach(b => b.disabled = false);
     return;
   }
@@ -1596,31 +1557,31 @@ async function generate(target) {
     if (s.status === 'done') {
       setStep('build', 'done');
       const dur = s.seconds ? ' • ' + fmtDur(s.seconds) : '';
-      showStatus('● 완료' + dur + ' — ' + s.path + '\n' + BUILD_APP[target] + '에서 여는 중…');
+      showStatus('완료' + dur + ' — ' + s.path + '\n' + BUILD_APP[target] + '에서 여는 중…');
       // 교회소식 items the Keynote build shrank to fit their slide. Elders read these, so name
       // them: shortening one in the 소식 card and rebuilding brings it back to full size.
       const shrunk = s.announce_shrunk || [];
       if (shrunk.length) {
         const floor = shrunk.filter(x => x.floor).map(x => x.item + '번');
         document.getElementById('status').append(
-          '\n\n✎ 교회소식 글자 축소: ' + shrunk.map(x => x.item + '번 ' + x.pt + 'pt').join(' · ')
-          + (floor.length ? '\n⚠ ' + floor.join(', ') + '은 최소 크기(60pt)라 넘칠 수 있어요 — 내용을 줄이고 다시 생성하세요'
+          '\n\n교회소식 글자 축소: ' + shrunk.map(x => x.item + '번 ' + x.pt + 'pt').join(' · ')
+          + (floor.length ? '\n' + floor.join(', ') + '은 최소 크기(60pt)라 넘칠 수 있어요 — 내용을 줄이고 다시 생성하세요'
                           : '\n내용을 줄이고 다시 생성하면 원래 크기로 보입니다'));
       }
       const ob = document.createElement('button');
-      ob.type = 'button'; ob.className = 'pdf-link';
-      ob.textContent = target === 'keynote' ? '📂 Keynote에서 열기' : '📂 Finder에서 보기';
+      ob.type = 'button'; ob.className = 'btn sm';
+      ob.textContent = target === 'keynote' ? 'Keynote에서 열기' : 'Finder에서 보기';
       ob.onclick = () => fetch('/runs/' + date + '/open?target=' + target, {method: 'POST'});
       document.getElementById('status').append('\n', ob);
       if (s.pdf) {  // tap to preview the rendered slides inline on the phone (#23)
         const a = document.createElement('a');
-        a.href = s.pdf; a.target = '_blank'; a.className = 'pdf-link';
-        a.textContent = '📄 PDF 미리보기';
+        a.href = s.pdf; a.target = '_blank'; a.className = 'btn sm';
+        a.textContent = 'PDF 미리보기';
         document.getElementById('status').append('\n', a);
       }
     } else {
       setStep('build', 'error');
-      showStatus('✕ 빌드 실패: ' + (s.error || s.status), true);
+      showStatus('빌드 실패: ' + (s.error || s.status), true);
     }
   }, 2000);
 }
