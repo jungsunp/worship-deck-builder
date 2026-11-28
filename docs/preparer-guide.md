@@ -60,6 +60,14 @@ open for days, quit (⌘Q) and open it again to get the latest. Your `data/` and
 touched. If something looks stale, double-click **`Update Worship Deck.command`** (or run the
 installer again) to force an update and re-check dependencies.
 
+## Disk space
+
+Built decks (`.key`, PDF, `.probundle`) pile up at about 50 MB a week. Each time the app opens it
+deletes weekly builds older than 8 weeks (the newest 4 weeks are always kept; past runs are never
+deleted, and a deck can be rebuilt from its run in a minute). Change the number or clean now on
+the **설정** page. If you hand-edit a deck and want to keep it longer, use **Save As** to put the
+copy outside the app's `data/drafts` folder.
+
 ## 5. Troubleshooting
 
 | You see | Do this |
