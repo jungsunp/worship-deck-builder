@@ -12,8 +12,8 @@ For whoever prepares the Sunday worship deck. You do not need to know Python or 
    it → **Open** → **Open**. It asks for your Mac password once (Homebrew) and may open Apple's
    Command Line Tools window — finish that, then double-click the installer again.
 3. The installer only installs software. The first time you open the app (next section) its
-   **설정** page asks for your **ESV API key** (free, non-commercial: <https://api.esv.org/>; use
-   the **테스트** button) and the Keynote template (**템플릿 선택…**). Seasonal templates: add
+   **설정** page asks for your **own ESV API key** — everyone signs up for their own (free, takes a
+   minute, non-commercial: <https://api.esv.org/>); don't share keys. Use the **테스트** button and the Keynote template (**템플릿 선택…**). Seasonal templates: add
    another `.key` the same way and switch with the dropdown.
 4. The installer ends with a self-check. Every line should say `OK`. Anything `MISSING` says what to do;
    fix it and run the installer again — it is safe to re-run any time.
@@ -49,8 +49,11 @@ buttons; nothing changes until you press one. Without Claude Code the app works 
 
 ## 4. Updating
 
-Double-click **`Update Worship Deck.command`**. It fetches the latest version, re-checks
-dependencies and restarts the app. Your `data/` and `.env` are never touched.
+Automatic. Every time you open **Worship Deck** it checks for a new version (only versions that
+passed the automated tests are offered) and installs it before starting. If you leave the app
+open for days, quit (⌘Q) and open it again to get the latest. Your `data/` and `.env` are never
+touched. If something looks stale, double-click **`Update Worship Deck.command`** (or run the
+installer again) to force an update and re-check dependencies.
 
 ## 5. Troubleshooting
 

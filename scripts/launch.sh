@@ -29,6 +29,9 @@ if [[ "${1:-}" == "--stop" ]]; then
   exit 0
 fi
 
+# Pick up a new release (if any) before starting; a running server keeps the old code until restarted.
+up || bash "$root/scripts/auto_update.sh" || true
+
 if ! up; then
   uvicorn=".venv/bin/uvicorn"
   if [[ ! -x "$uvicorn" ]]; then

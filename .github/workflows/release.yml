@@ -1,0 +1,39 @@
+name: Release
+
+# After CI passes on main: (1) fast-forward the `release` branch, which is what installed copies
+# follow and update from (so a broken main never reaches users); (2) rebuild the one-file
+# installer zip on the `installer` release (the zip keeps the executable bit, a raw download of
+# the .command from GitHub does not).
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - name: Advance the release branch
+        run: git push origin HEAD:refs/heads/release
+      - name: Build installer zip
+        run: |
+          mkdir -p dist/pkg
+          cp "Install Worship Deck.command" dist/pkg/
+          chmod +x "dist/pkg/Install Worship Deck.command"
+          (cd dist/pkg && zip -X ../Install-Worship-Deck.zip "Install Worship Deck.command")
+      - name: Publish installer release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view installer >/dev/null 2>&1 || gh release create installer \
+            --title "Worship Deck installer" \
+            --notes "Download Install-Worship-Deck.zip, unzip, double-click the installer. Always the latest."
+          gh release upload installer dist/Install-Worship-Deck.zip --clobber

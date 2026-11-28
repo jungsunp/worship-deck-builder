@@ -3,7 +3,7 @@
 # isn't next to it yet, it downloads the project first (into ~/WorshipDeck), then installs.
 # Overrides for testing: REPO, BRANCH, DEST, NO_OPEN=1.
 REPO="${REPO:-https://github.com/jungsunp/worship-deck-builder.git}"
-BRANCH="${BRANCH:-main}"
+BRANCH="${BRANCH:-release}"
 here="$(cd "$(dirname "$0")" && pwd)"
 
 if [[ -f "$here/scripts/install.sh" ]]; then
