@@ -65,6 +65,11 @@ say "Worship Deck.app"
 mkdir -p "$HOME/Applications"
 bash scripts/make_app.sh "$HOME/Applications" >/dev/null && echo "installed ~/Applications/Worship Deck.app"
 bash scripts/make_app.sh "$root" >/dev/null
+# Give the double-click installers the app icon (best effort; cosmetic).
+for f in "Install Worship Deck.command" "Update Worship Deck.command"; do
+  swift -e 'import AppKit; let a = CommandLine.arguments; if let i = NSImage(contentsOfFile: a[1]) { NSWorkspace.shared.setIcon(i, forFile: a[2], options: []) }' \
+    "$root/assets/icon/WorshipDeck.icns" "$root/$f" >/dev/null 2>&1 || true
+done
 
 # 6. Self-check, in plain words
 say "Self-check"
