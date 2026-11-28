@@ -2,155 +2,152 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Worship Deck — 준비</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Worship Deck — 준비물</title>
 <link rel="icon" href="/static/favicon.svg">
-<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/app.css?v=284">
 <style>
-  body { padding-bottom: calc(6rem + var(--safe-bottom)); }  /* keep content above stickybar */
-  .hint { color: var(--gray-600); font-size: 0.85rem; margin: 0.25rem 0; }
-  .count { color: var(--green); font-size: 0.9rem; font-weight: 400; }
-  textarea { width: 100%; min-height: 6rem; font-size: 1rem; box-sizing: border-box;
-             margin-top: 0.5rem; }
-  .filerow { display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0;
-             font-size: 1rem; }
-  .filerow .ok { color: var(--green); font-weight: 700; flex: none; }
+  .count { color: var(--green); font-size: 0.85rem; font-weight: 500; }
+  .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: stretch; }
+  .tile { position: relative; margin: 0; padding: var(--space-4); border: 1px solid var(--gray-200);
+          border-radius: 12px; background: var(--bg-elev); }
+  .tile.empty { cursor: pointer; }
+  .tile.error { border-color: var(--red); }
+  .tile.dragover { border-color: var(--blue); background: var(--bg-sel); }
+  .tile.dragover::after { content: '여기에 놓기'; position: absolute; inset: 0; display: flex;
+        align-items: center; justify-content: center; border-radius: 12px; font-weight: 600;
+        color: var(--blue); background: var(--bg-sel); pointer-events: none; }
+  .tilehead { display: flex; align-items: center; gap: var(--space-2); font-weight: 600; }
+  .tilehead .mark { flex: none; color: var(--gray-400); display: inline-flex; }
+  .tile.filled .mark { color: var(--green); }
+  .tilehead .tag { margin-left: auto; font-size: 0.75rem; font-weight: 500; color: var(--gray-600);
+        border: 1px solid var(--gray-200); border-radius: 999px; padding: 0 8px; }
+  .dropzone { display: flex; align-items: center; justify-content: center; gap: var(--space-2);
+        margin-top: var(--space-3); padding: var(--space-4); border: 1.5px dashed var(--gray-300);
+        border-radius: 8px; color: var(--gray-600); font-size: 0.9rem; }
+  .tile.empty:hover .dropzone { border-color: var(--blue); color: var(--blue); }
+  .tile.filled .dropzone { display: none; }
+  .tile.empty .when-filled { display: none; }
+  .tile textarea { width: 100%; min-height: 5.5rem; margin-top: var(--space-3); resize: vertical; }
+  .filerow { display: flex; align-items: center; gap: var(--space-2); padding: 3px 0; }
+  .filerow .ok { color: var(--green); flex: none; display: inline-flex; }
   .filerow .ok.warn { color: var(--amber); }
-  .filerow .name { flex: 1; word-break: break-all; }
-  .filerow .size { color: var(--gray-600); font-size: 0.85rem; flex: none; }
-  .filerow .del { flex: none; padding: 0.4rem 0.7rem; font-size: 1rem; border: 0;
-                  border-radius: var(--radius); background: var(--red); color: #fff; }
-  .repick { margin-top: 0.25rem; padding: 0.5rem 0.8rem; font-size: 0.95rem;
-            border: 1px solid var(--blue); border-radius: var(--radius);
-            background: #fff; color: var(--blue); }
-  #statusCard { color: var(--gray-600); white-space: pre-wrap; }
-  #statusCard.err { color: var(--red); border-color: var(--red); }  /* outranks .card.err */
-  #assemble.go { background: var(--blue); }
+  .filerow .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .filerow .size { color: var(--gray-600); font-size: 0.8rem; flex: none; }
+  .files { margin-top: var(--space-2); }
+  .sloterr { color: var(--red); font-size: 0.9rem; margin-top: var(--space-2); }
+  .tile .btn.when-filled { margin-top: var(--space-2); }
+  #statusCard { color: var(--gray-600); white-space: pre-wrap; margin-top: 0; }
+  #statusCard.err { color: var(--red); border-color: var(--red); }
+  #otherWrap h2 { display: flex; align-items: center; gap: 6px; color: var(--amber); }
   #inbox { list-style: none; padding: 0; margin: 0; }
-  #inbox li { border-bottom: 1px solid var(--gray-100); }
-  #runs { list-style: none; padding: 0; margin: 0; }
-  #runs li { padding: 0.5rem 0; border-bottom: 1px solid var(--gray-100); font-size: 1rem; }
-  #runs a { color: var(--blue); text-decoration: none; }
-  .more { font-size: 0.9rem; font-weight: 400; color: var(--blue); text-decoration: none; }
-  .h2row { display: flex; align-items: center; gap: 0.5rem; }
-  .reset { margin-left: auto; padding: 0.4rem 0.7rem; font-size: 0.9rem; font-weight: 400;
-           border: 1px solid var(--red); border-radius: var(--radius);
-           background: #fff; color: var(--red); }
 </style>
 <script>  // first run (#283): no ESV key yet → go to setup
 fetch('/setup/status').then(r => r.json()).then(s => { if (!s.esv_set) location.href = '/setup'; }).catch(() => {});
 </script>
 </head>
-<body>
-<a href="/setup" style="float:right">⚙ 설정</a>
-<h1><img src="/static/favicon.svg" alt="" width="34" height="34" style="vertical-align:-8px;margin-right:8px">Worship Deck</h1>
-<div class="stepper">
-  <span class="step" data-step="upload"><span class="dot">○</span>업로드</span>
-  <span class="sep"></span>
-  <span class="step" data-step="assemble"><span class="dot">○</span>Assemble</span>
-  <span class="sep"></span>
-  <span class="step" data-step="review"><span class="dot">○</span>검토</span>
-  <span class="sep"></span>
-  <span class="step" data-step="build"><span class="dot">○</span>빌드</span>
+<body data-page="home" data-title="준비물">
+<div id="tb-extra" hidden>
+  <div class="stepper">
+    <span class="step" data-step="upload"><span class="dot"></span>업로드</span>
+    <span class="sep"></span>
+    <span class="step" data-step="assemble"><span class="dot"></span>Assemble</span>
+    <span class="sep"></span>
+    <span class="step" data-step="review"><span class="dot"></span>검토</span>
+    <span class="sep"></span>
+    <span class="step" data-step="build"><span class="dot"></span>빌드</span>
+  </div>
 </div>
-
+<div class="tbbtns" id="tb-actions">
+  <button type="button" class="btn" id="reset" onclick="resetWeek()">새 주 시작</button>
+  <button type="button" class="btn primary" id="assemble" onclick="assemble()" disabled><span class="lbl">Assemble</span> <kbd>⌘↩</kbd></button>
+</div>
+<main>
 <div class="card" id="statusCard" hidden></div>
 <div class="card warn" id="warnCard" hidden></div>
 
-<h2 class="h2row"><span>이번 주 준비물 <span class="count" id="readyCount"></span></span>
-  <button type="button" class="reset" onclick="resetWeek()">새 주 시작</button></h2>
-
-<div class="card slotcard empty" id="slot-bulletin" onclick="pickSlot(event)">
-  <div class="slothead"><span class="mark">⬜</span><span>주보 (PDF)</span></div>
-  <div class="tap-hint">탭하여 업로드</div>
+<div class="tiles">
+<div class="tile empty" id="slot-bulletin" data-kind="bulletin" onclick="pickSlot(event)">
+  <div class="tilehead"><span class="mark"></span><span>주보 (PDF)</span><span class="tag">필수</span></div>
+  <div class="dropzone"><span class="dz-icon"></span>PDF를 끌어놓거나 클릭</div>
   <div class="files" id="files-bulletin"></div>
   <div class="sloterr" id="err-bulletin" hidden></div>
-  <button type="button" class="repick when-filled" onclick="pickHere(event)">교체</button>
+  <button type="button" class="btn sm when-filled" onclick="pickHere(event)">교체</button>
   <input type="file" accept=".pdf" hidden onchange="uploadSlot(this, 'bulletin')">
 </div>
 
-<div class="card slotcard empty" id="slot-sheet" onclick="pickSlot(event)">
-  <div class="slothead"><span class="mark">⬜</span><span>찬양 악보 (이미지)</span>
-    <span class="count" id="sheetCount"></span></div>
+<div class="tile empty" id="slot-sheet" data-kind="sheet" data-upload="sheets" onclick="pickSlot(event)">
+  <div class="tilehead"><span class="mark"></span><span>찬양 악보 (이미지)</span>
+    <span class="count" id="sheetCount"></span><span class="tag">필수</span></div>
   <div class="hint">파일명 순서 = 메들리 순서</div>
-  <div class="tap-hint">탭하여 업로드</div>
+  <div class="dropzone"><span class="dz-icon"></span>이미지를 끌어놓거나 클릭</div>
   <div class="files" id="files-sheet"></div>
   <div class="sloterr" id="err-sheet" hidden></div>
-  <button type="button" class="repick when-filled" onclick="pickHere(event)">＋ 추가</button>
+  <button type="button" class="btn sm when-filled" onclick="pickHere(event)">추가</button>
   <input type="file" multiple accept=".png,.jpg,.jpeg" hidden onchange="uploadSlot(this, 'sheets')">
 </div>
 
-<div class="card slotcard empty" id="slot-confession" onclick="pickSlot(event)">
-  <div class="slothead"><span class="mark">⬜</span><span>고백의 찬양</span></div>
-  <div class="hint">셋 중 하나 — 저장된 곡 선택 · 악보 이미지 업로드 · 가사 직접 입력</div>
+<div class="tile empty" id="slot-confession" data-kind="confession" onclick="pickSlot(event)">
+  <div class="tilehead"><span class="mark"></span><span>고백의 찬양</span><span class="tag">필수</span></div>
+  <div class="hint">셋 중 하나 — 저장된 곡 · 악보 이미지 · 가사 직접 입력</div>
   <select id="confessionLib" onchange="pickConfession(this)">
-    <option value="">— 저장된 곡에서 선택 —</option>
+    <option value="">저장된 곡에서 선택…</option>
   </select>
-  <div class="tap-hint">탭하여 악보 이미지 업로드</div>
+  <div class="dropzone"><span class="dz-icon"></span>악보 이미지를 끌어놓거나 클릭</div>
   <div class="files" id="files-confession"></div>
   <div class="sloterr" id="err-confession" hidden></div>
-  <button type="button" class="repick when-filled" onclick="pickHere(event)">교체</button>
+  <button type="button" class="btn sm when-filled" onclick="pickHere(event)">교체</button>
   <input type="file" accept=".png,.jpg,.jpeg" hidden onchange="uploadSlot(this, 'confession')">
   <textarea id="confessionText" oninput="confessionChanged()" onblur="flushConfession()"
     placeholder="또는 가사 직접 입력 — 제목 / 작곡 줄 / 가사"></textarea>
   <div class="hint" id="confessionStatus"></div>
 </div>
 
-<div class="card slotcard" id="slot-choir">
-  <div class="slothead"><span class="mark">⬜</span><span>성가대 가사 (텍스트)</span></div>
+<div class="tile" id="slot-choir">
+  <div class="tilehead"><span class="mark"></span><span>성가대 가사 (텍스트)</span><span class="tag">필수</span></div>
   <div class="hint">제목 / 작곡 줄 / 가사 — 절 사이 빈 줄 유지 · 자동 저장</div>
   <textarea id="choirText" oninput="choirChanged()" onblur="flushChoir()"></textarea>
   <div class="hint" id="choirStatus"></div>
 </div>
 
-<div class="card slotcard empty" id="slot-sermonsong" onclick="pickSlot(event)">
-  <div class="slothead"><span class="mark">⬜</span><span>설교후 찬양</span></div>
-  <div class="hint">대부분 주는 생략 · 설교 후 찬양이 있는 주에만 — 악보 이미지나 가사 입력 ·
-    여러 곡이면 악보를 모두 올리기 (파일명 순서 = 곡 순서)</div>
-  <div class="tap-hint">탭하여 악보 이미지 업로드</div>
+<div class="tile empty" id="slot-sermonsong" data-kind="sermonsong" data-upload="sermonsong" onclick="pickSlot(event)">
+  <div class="tilehead"><span class="mark"></span><span>설교후 찬양</span><span class="tag">선택</span></div>
+  <div class="hint">설교 후 찬양이 있는 주에만 — 악보 이미지(여러 곡이면 모두, 파일명 순서 = 곡 순서) 또는 가사 입력</div>
+  <div class="dropzone"><span class="dz-icon"></span>악보 이미지를 끌어놓거나 클릭</div>
   <div class="files" id="files-sermonsong"></div>
   <div class="sloterr" id="err-sermonsong" hidden></div>
-  <button type="button" class="repick when-filled" onclick="pickHere(event)">＋ 추가</button>
+  <button type="button" class="btn sm when-filled" onclick="pickHere(event)">추가</button>
   <input type="file" multiple accept=".png,.jpg,.jpeg" hidden onchange="uploadSlot(this, 'sermonsong')">
   <textarea id="sermonsongText" oninput="sermonsongChanged()" onblur="flushSermonsong()"
     placeholder="또는 가사 직접 입력 — 제목 / 작곡 줄 / 가사 (여러 곡이면 --- 줄로 구분)"></textarea>
   <div class="hint" id="sermonsongStatus"></div>
 </div>
+</div>
 
 <div id="otherWrap" hidden>
-  <h2>⚠ 기타 파일</h2>
-  <div class="hint">슬롯으로 인식되지 않아 빌드에 사용되지 않는 파일 — 삭제 후 위 슬롯으로 다시
-    업로드</div>
+  <h2 class="warnh"><span class="oh"></span>기타 파일</h2>
+  <div class="hint">슬롯으로 인식되지 않아 빌드에 사용되지 않는 파일 — 삭제 후 해당 칸에 다시 업로드</div>
   <ul id="inbox"></ul>
 </div>
-
-<h2>지난 실행 <a class="more" href="/history">전체 보기 →</a> <a class="more" href="/perf">성능 →</a></h2>
-<ul id="runs"></ul>
-
-<div class="stickybar">
-  <button type="button" class="secondary" id="reassemble" onclick="assemble()" hidden>다시
-    Assemble</button>
-  <button type="button" id="assemble" onclick="ctaClick()" disabled>Assemble</button>
-</div>
+</main>
+<script src="/static/shell.js?v=284"></script>
 <script>
 function fmtDur(s) {
   const m = Math.floor(s / 60), sec = Math.round(s % 60);
   return m ? m + '분 ' + sec + '초' : sec + '초';
 }
 let _timer, _choirTimer, _confessionTimer, _sermonsongTimer;
+let _warned = false;
 let _phase = 'idle';   // idle | running | done — drives the CTA and stepper
-let _doneDate = null;  // service date of the finished assemble (CTA → review link)
 const _ready = {bulletin: false, sheet: false, confession: false, choir: false};
-const DOTS = {empty: '○', active: '◐', done: '●', error: '✕'};
 
 function setStep(name, state) {
   const el = document.querySelector('.step[data-step="' + name + '"]');
   el.className = 'step' + (state === 'empty' ? '' : ' ' + state);
-  el.querySelector('.dot').textContent = DOTS[state];
 }
 function readyCount() { return Object.values(_ready).filter(Boolean).length; }
 function updateReadiness() {
-  document.getElementById('readyCount').textContent = readyCount() + ' / 4';
+  document.getElementById('tbTitle').textContent = '준비물 · ' + readyCount() + ' / 4 준비';
   if (_phase === 'idle') {
     setStep('upload', readyCount() === 4 ? 'done' : readyCount() ? 'active' : 'empty');
   }
@@ -158,40 +155,45 @@ function updateReadiness() {
 }
 function updateCta() {
   const btn = document.getElementById('assemble');
-  document.getElementById('reassemble').hidden = _phase !== 'done';
-  btn.classList.toggle('go', _phase === 'done');
-  if (_phase === 'running') { btn.disabled = true; btn.textContent = 'Assembling…'; return; }
-  if (_phase === 'done') { btn.disabled = false; btn.textContent = '검토 화면으로 →'; return; }
-  if (!_ready.bulletin) { btn.disabled = true; btn.textContent = 'Assemble — 주보 없음'; return; }
-  btn.disabled = false;
-  btn.textContent = 'Assemble — ' + readyCount() + '/4 준비';
+  btn.disabled = _phase === 'running' || !_ready.bulletin;
+  btn.title = _ready.bulletin ? '' : '주보 PDF가 필요합니다';
+  btn.querySelector('.lbl').textContent = _phase === 'running' ? 'Assembling…' : 'Assemble';
 }
-function ctaClick() {
-  if (_phase === 'done') { location.href = '/review/' + _doneDate; return; }
-  assemble();
-}
+window.addEventListener('keydown', e => {  // ⌘↩ = Assemble
+  if (!(e.metaKey && e.key === 'Enter')) return;
+  e.preventDefault();
+  // A textarea still being typed in hasn't blurred: save it first (the old button click did this via blur).
+  Promise.all([flushChoir(), flushConfession(), flushSermonsong()]).then(() => {
+    if (!document.getElementById('assemble').disabled) assemble();
+  });
+});
+// A file dropped anywhere else must not navigate the window to it.
+['dragover', 'drop'].forEach(t => window.addEventListener(t, e => e.preventDefault()));
 
 // Empty card = whole-card file picker; guard skips real controls and the input's own
 // bubbled synthetic click. Filled cards pick via the 교체/＋ 추가 button instead.
 function pickSlot(e) {
-  if (e.target.closest('button, input, a, select, textarea, .filerow')) return;
+  if (e.target.closest('button, input, a, select, textarea, .filerow, .files')) return;
   const card = e.currentTarget;
   if (!card.classList.contains('empty')) return;
   card.querySelector('input[type=file]').click();
 }
 function pickHere(e) {
   e.stopPropagation();
-  e.target.closest('.slotcard').querySelector('input[type=file]').click();
+  e.target.closest('.tile').querySelector('input[type=file]').click();
 }
 
+function delBtn() {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'iconbtn danger';
+  b.title = '삭제'; b.append(icon('x')); return b;
+}
 function fileRow(f, tag, mark) {
   const row = document.createElement(tag); row.className = 'filerow';
   const ok = document.createElement('span'); ok.className = mark ? 'ok warn' : 'ok';
-  ok.textContent = mark || '✓';
+  ok.append(icon(mark ? 'warn' : 'check'));
   const name = document.createElement('span'); name.className = 'name'; name.textContent = f.name;
   const size = document.createElement('span'); size.className = 'size'; size.textContent = (f.size / 1024).toFixed(1) + ' KB';
-  const btn = document.createElement('button'); btn.className = 'del'; btn.textContent = '✕';
-  btn.onclick = () => del(f.name);
+  const btn = delBtn(); btn.onclick = () => del(f.name);
   row.append(ok, name, size, btn);
   return row;
 }
@@ -199,18 +201,17 @@ function setMark(kind, filled) {
   const card = document.getElementById('slot-' + kind);
   card.classList.toggle('filled', filled);
   if (kind !== 'choir') card.classList.toggle('empty', !filled);
-  card.querySelector('.mark').textContent = filled ? '✓' : '⬜';
+  card.querySelector('.mark').replaceChildren(icon(filled ? 'check' : 'circle'));
   if (kind in _ready) _ready[kind] = filled;  // optional slots (설교후 찬양) stay out of the /4 count
 }
 // A library-picked confession song reads as a filled slot, with a ✕ to drop the pick (the
 // sidecar is a normal inbox file, so the same /inbox/{name} delete clears it).
 function libRow(title) {
   const row = document.createElement('div'); row.className = 'filerow';
-  const ok = document.createElement('span'); ok.className = 'ok'; ok.textContent = '✓';
+  const ok = document.createElement('span'); ok.className = 'ok'; ok.append(icon('check'));
   const name = document.createElement('span'); name.className = 'name';
   name.textContent = title + ' (라이브러리)';
-  const btn = document.createElement('button'); btn.className = 'del'; btn.textContent = '✕';
-  btn.onclick = () => del('confession-pick.json');
+  const btn = delBtn(); btn.onclick = () => del('confession-pick.json');
   row.append(ok, name, btn);
   return row;
 }
@@ -245,7 +246,7 @@ async function loadInbox() {
   document.getElementById('otherWrap').hidden = !others.length;
   const ul = document.getElementById('inbox');
   ul.innerHTML = '';
-  for (const f of others) ul.appendChild(fileRow(f, 'li', '?'));
+  for (const f of others) ul.appendChild(fileRow(f, 'li', 'warn'));
   updateReadiness();
 }
 // New-week reset: empty the inbox and return the page to its idle state. Past runs
@@ -254,7 +255,7 @@ async function resetWeek() {
   if (!window.confirm('새 주 준비를 시작할까요?\n업로드한 파일과 성가대 가사가 모두 삭제됩니다.\n(지난 실행 기록은 유지됩니다)')) return;
   await fetch('/inbox', {method: 'DELETE'});
   clearInterval(_timer);
-  _phase = 'idle'; _doneDate = null;
+  _phase = 'idle';
   document.getElementById('statusCard').hidden = true;
   document.getElementById('warnCard').hidden = true;
   document.getElementById('choirStatus').textContent = '';
@@ -267,23 +268,49 @@ async function del(name) {
   await fetch('/inbox/' + encodeURIComponent(name), {method: 'DELETE'});
   loadInbox();
 }
-async function uploadSlot(input, kind) {
-  if (!input.files.length) return;
-  const slot = {sheets: 'sheet'}[kind] || kind;  // upload kind → slot/card id
+function uploadSlot(input, kind) {
+  const files = [...input.files];
+  input.value = '';
+  return uploadFiles(files, kind);
+}
+// One path for click-to-pick and Finder drops; the endpoints are unchanged.
+async function uploadFiles(files, kind) {
+  if (!files.length) return;
+  const slot = {sheets: 'sheet'}[kind] || kind;  // upload kind → slot/tile id
   const err = document.getElementById('err-' + slot);
   err.hidden = true;
   document.getElementById('slot-' + slot).classList.remove('error');
   const fd = new FormData();
-  for (const f of input.files) fd.append('files', f);
+  for (const f of files) fd.append('files', f);
   const r = await fetch('/upload/' + kind, {method: 'POST', body: fd});
   if (!r.ok) {  // rejection reason inside the slot, not a shared status line
     const body = await r.json().catch(() => ({}));
-    err.textContent = '⚠ ' + (body.detail || '업로드 실패 (' + r.status + ')');
+    err.textContent = body.detail || '업로드 실패 (' + r.status + ')';
     err.hidden = false;
     document.getElementById('slot-' + slot).classList.add('error');
   }
-  input.value = '';
   loadInbox();
+}
+function initIcons() {
+  document.querySelectorAll('.dropzone .dz-icon').forEach(e => e.replaceWith(icon('upload')));
+  document.querySelector('#otherWrap .oh').replaceWith(icon('warn'));
+  document.querySelectorAll('.tilehead .mark').forEach(m => { if (!m.firstChild) m.append(icon('circle')); });
+  const a = document.getElementById('assemble'); a.insertBefore(icon('play'), a.firstChild);
+  withIcon(document.getElementById('reset'), 'refresh', '새 주 시작');
+  // Finder drag-and-drop onto a tile; the counter stops the highlight flickering over children.
+  document.querySelectorAll('.tile[data-kind]').forEach(t => {
+    let depth = 0;
+    const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
+    t.addEventListener('dragenter', e => { if (hasFiles(e)) { depth++; t.classList.add('dragover'); } });
+    t.addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; t.classList.remove('dragover'); } });
+    t.addEventListener('drop', e => {
+      depth = 0; t.classList.remove('dragover');
+      let files = [...(e.dataTransfer?.files || [])];
+      const multi = t.querySelector('input[type=file]').multiple;
+      if (!multi) files = files.slice(0, 1);
+      uploadFiles(files, t.dataset.upload || t.dataset.kind);
+    });
+  });
 }
 function choirChanged() {
   document.getElementById('choirStatus').textContent = '…';
@@ -293,7 +320,7 @@ function choirChanged() {
 function flushChoir() {
   if (!_choirTimer) return;
   clearTimeout(_choirTimer);
-  saveChoir();
+  return saveChoir();
 }
 async function saveChoir() {
   _choirTimer = null;
@@ -302,7 +329,7 @@ async function saveChoir() {
     method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({text}),
   });
   document.getElementById('choirStatus').textContent = r.ok
-    ? (text.trim() ? '저장됨 ✓' : '비어 있음 — 저장 안 함') : '저장 오류: ' + r.status;
+    ? (text.trim() ? '저장됨' : '비어 있음 — 저장 안 함') : '저장 오류: ' + r.status;
   setMark('choir', r.ok && !!text.trim());
   updateReadiness();
 }
@@ -316,7 +343,7 @@ function confessionChanged() {
 function flushConfession() {
   if (!_confessionTimer) return;
   clearTimeout(_confessionTimer);
-  saveConfession();
+  return saveConfession();
 }
 async function saveConfession() {
   _confessionTimer = null;
@@ -325,7 +352,7 @@ async function saveConfession() {
     method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({text}),
   });
   document.getElementById('confessionStatus').textContent = r.ok
-    ? (text.trim() ? '저장됨 ✓ (이미지·라이브러리 선택 해제)' : '비어 있음 — 저장 안 함')
+    ? (text.trim() ? '저장됨 (이미지·라이브러리 선택 해제)' : '비어 있음 — 저장 안 함')
     : '저장 오류: ' + r.status;
   await loadInbox();  // saving text drops any image/pick — refresh the slot display + readiness
 }
@@ -339,7 +366,7 @@ function sermonsongChanged() {
 function flushSermonsong() {
   if (!_sermonsongTimer) return;
   clearTimeout(_sermonsongTimer);
-  saveSermonsong();
+  return saveSermonsong();
 }
 async function saveSermonsong() {
   _sermonsongTimer = null;
@@ -348,7 +375,7 @@ async function saveSermonsong() {
     method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({text}),
   });
   document.getElementById('sermonsongStatus').textContent = r.ok
-    ? (text.trim() ? '저장됨 ✓ (이미지 해제)' : '비어 있음 — 저장 안 함')
+    ? (text.trim() ? '저장됨 (이미지 해제)' : '비어 있음 — 저장 안 함')
     : '저장 오류: ' + r.status;
   await loadInbox();  // saving text drops any image — refresh the slot display
 }
@@ -370,20 +397,9 @@ async function pickConfession(sel) {
   sel.value = '';  // reset to placeholder; the picked song now shows as the filled slot
   loadInbox();
 }
-async function loadRuns() {
-  const {runs} = await (await fetch('/runs')).json();
-  const ul = document.getElementById('runs');
-  ul.innerHTML = runs.length ? '' : '<li class="hint">(아직 없음 — 먼저 Assemble 하세요)</li>';
-  for (const d of runs.slice(0, 3)) {  // short list — full history lives at /history
-    const li = document.createElement('li');
-    const a = document.createElement('a'); a.href = '/review/' + d; a.textContent = d + ' — 검토 →';
-    li.appendChild(a);
-    ul.appendChild(li);
-  }
-}
 loadInbox();
 loadConfessionLib();
-loadRuns();
+initIcons();
 
 function showStatus(text, isErr) {
   const el = document.getElementById('statusCard');
@@ -394,12 +410,13 @@ function showStatus(text, isErr) {
 function showWarn(text) {
   const el = document.getElementById('warnCard');
   el.hidden = false;
-  el.textContent = text.split('\n').map(w => '⚠ ' + w).join('\n');
+  _warned = true;
+  el.textContent = text;
 }
 async function assemble(confirm) {
   _phase = 'running';
   setStep('upload', 'done'); setStep('assemble', 'active'); setStep('review', 'empty');
-  document.getElementById('warnCard').hidden = true;
+  document.getElementById('warnCard').hidden = true; _warned = false;
   showStatus('시작 중…');
   updateCta();
   const r = await fetch('/assemble' + (confirm ? '?confirm=1' : ''), {method: 'POST'});
@@ -407,7 +424,7 @@ async function assemble(confirm) {
   if (!r.ok) {
     _phase = 'idle';
     setStep('assemble', 'error');
-    showStatus('✕ 오류: ' + (body.detail || r.status), true);
+    showStatus('오류: ' + (body.detail || r.status), true);
     updateReadiness();
     return;
   }
@@ -436,18 +453,19 @@ function poll(url, date) {
     if (s.status === 'done' || s.status === 'error') clearInterval(_timer);
     if (s.warning) showWarn(s.warning);
     if (s.status === 'done') {
-      _phase = 'done'; _doneDate = date;
+      _phase = 'done';
       setStep('assemble', 'done'); setStep('review', 'active');
       const dur = s.seconds ? ' • ' + fmtDur(s.seconds) : '';
-      showStatus('✓ ' + date + ' assemble 완료' + dur + ' — 검토로 이동하세요');
-      updateCta();
+      showStatus(date + ' assemble 완료' + dur + (_warned ? ' — 경고를 확인한 뒤 왼쪽 검토 항목으로 이동하세요' : ' — 검토 화면으로 이동합니다'));
+      updateCta(); refreshSideReview();
+      if (!_warned) setTimeout(() => { location.href = '/review/' + date; }, 700);
     } else if (s.status === 'error') {
       _phase = 'idle';
       setStep('assemble', 'error');
-      showStatus('✕ 오류: ' + (s.error || ''), true);
+      showStatus('오류: ' + (s.error || ''), true);
       updateReadiness();
     } else {
-      showStatus('◐ Assembling… (' + (s.step || s.status) + ')');
+      showStatus('Assembling… (' + (s.step || s.status) + ')');
     }
   }, 2000);
 }
