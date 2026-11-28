@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generate `Worship Deck.app` (#273): a tiny shell-script app bundle (no signing needed) that
+# Generate `Worship Deck.app` (#273): a small native window app (compiled here, no signing) that
 # runs scripts/launch.sh from this install folder. Idempotent. Usage: make_app.sh [dest-dir]
 # (default: the install folder itself). The installer also copies it to /Applications.
 set -euo pipefail
@@ -19,13 +19,20 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>CFBundleIconFile</key><string>WorshipDeck</string>
-  <key>LSUIElement</key><true/>
+  <key>WorshipDeckRoot</key><string>$root</string>
+  <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
 cp "$root/assets/icon/WorshipDeck.icns" "$app/Contents/Resources/WorshipDeck.icns"
-cat > "$app/Contents/MacOS/WorshipDeck" <<SH
+# Native window app (Dock icon, own menu, quits the server on exit). Falls back to a plain
+# launcher script that opens the browser if swiftc isn't available.
+if swiftc -O -o "$app/Contents/MacOS/WorshipDeck" "$root/launcher/WorshipDeck.swift" 2>/dev/null; then
+  :
+else
+  cat > "$app/Contents/MacOS/WorshipDeck" <<SH
 #!/bin/bash
 exec "$root/scripts/launch.sh"
 SH
+fi
 chmod +x "$app/Contents/MacOS/WorshipDeck"
 echo "$app"

@@ -19,7 +19,7 @@ else
   if [[ -d "$root/.git" ]]; then
     git -C "$root" pull --ff-only || true
   else
-    git clone --branch "$BRANCH" "$REPO" "$root" || { echo "Download failed — check your internet connection."; read -r -p "Press Enter to close." _; exit 1; }
+    git clone --branch "$BRANCH" "$REPO" "$root" || { echo "Download failed — check your internet connection."; echo "Done — you can close this window."; read -r -p "Press Enter to close." _; exit 1; }
   fi
 fi
 
@@ -27,5 +27,5 @@ cd "$root" || exit 1
 bash scripts/install.sh
 status=$?
 if (( status == 0 )) && [[ -z "${NO_OPEN:-}" ]]; then open "$HOME/Applications/Worship Deck.app"; fi
-echo; read -r -p "Press Enter to close." _
+echo; echo "Done — you can close this window."; read -r -p "Press Enter to close." _
 exit $status

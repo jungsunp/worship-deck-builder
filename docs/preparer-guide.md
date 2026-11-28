@@ -22,7 +22,7 @@ You also need **Keynote** and **ProPresenter** installed (ProPresenter only to o
 
 ## 2. Open
 
-Open **Worship Deck** from `~/Applications` (or the Dock). It starts the app if it isn't
+Open **Worship Deck** from `~/Applications` (or the Dock). It is a normal Mac app window with its own Dock icon (menu: Open in Browser; ⌘Q quits and stops the server). It starts the server if it isn't
 running and opens the review page in your browser. Opening it twice is harmless. To stop it:
 `scripts/launch.sh --stop`, or just log out.
 
