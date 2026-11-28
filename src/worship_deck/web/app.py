@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -21,7 +22,7 @@ from fastapi import BackgroundTasks, Body, FastAPI, File, HTTPException, UploadF
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from worship_deck import hymn, library, obs, parse, photos, pipeline, store
+from worship_deck import hymn, library, obs, parse, photos, pipeline, settings, store
 from worship_deck.bible import verses
 from worship_deck.keynote import build as keynote_build
 from worship_deck.lyrics import linebreak
@@ -173,6 +174,77 @@ LABELS_FILE = Path("data/custom_labels.json")
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok"}
+
+
+# ── First-run setup (#283): ESV key, Keynote template, dependency check ──
+# The key is written to .env and never returned or logged.
+
+@app.get("/setup")
+def setup_page() -> FileResponse:
+    return FileResponse(STATIC_DIR / "setup.html", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/setup/status")
+def setup_status() -> dict:
+    return {
+        "esv_set": bool(os.environ.get("ESV_API_KEY")),
+        "template": settings.selected_template(),
+        "templates": settings.list_templates(),
+        "deps": settings.dependencies(),
+    }
+
+
+@app.post("/setup/esv")
+def setup_esv(payload: dict = Body(...)) -> dict:
+    key = str(payload.get("key", "")).strip()
+    if not key:
+        raise HTTPException(status_code=400, detail="키를 입력하세요")
+    try:
+        settings.set_env("ESV_API_KEY", key)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"saved": True}
+
+
+@app.post("/setup/esv/test")
+def setup_esv_test(payload: dict = Body(default={})) -> dict:
+    """Look up John 3:16 with the typed key (or the saved one) and say plainly what happened."""
+    key = str(payload.get("key", "")).strip() or os.environ.get("ESV_API_KEY", "")
+    if not key:
+        return {"ok": False, "message": "키가 없습니다"}
+    try:
+        r = httpx.get("https://api.esv.org/v3/passage/text/", params={"q": "John 3:16"},
+                      headers={"Authorization": f"Token {key}"}, timeout=10)
+    except httpx.HTTPError:
+        return {"ok": False, "message": "ESV 서버에 연결할 수 없습니다 (인터넷 확인)"}
+    if r.status_code in (401, 403):
+        return {"ok": False, "message": "키가 올바르지 않습니다"}
+    if not r.is_success:
+        return {"ok": False, "message": f"ESV 오류 ({r.status_code})"}
+    return {"ok": True, "message": "✓ " + r.json()["passages"][0].strip()[:60]}
+
+
+@app.post("/setup/template")
+def setup_template(payload: dict = Body(...)) -> dict:
+    try:
+        settings.choose_template(str(payload.get("name", "")))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"template": settings.selected_template()}
+
+
+@app.post("/setup/template/upload")
+def setup_template_upload(file: UploadFile = File(...)) -> dict:
+    import tempfile
+    with tempfile.NamedTemporaryFile(suffix=".key") as tmp:
+        shutil.copyfileobj(file.file, tmp)
+        tmp.flush()
+        try:
+            name = settings.add_template(Path(tmp.name), file.filename or "")
+            settings.choose_template(name)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+    return {"template": settings.selected_template()}
 
 
 @app.get("/")
@@ -1176,6 +1248,27 @@ def build_run(service_date: str, background_tasks: BackgroundTasks, target: str 
     _BUILD_STATUS[service_date] = {"status": "running", "target": target, "path": None, "error": None}
     background_tasks.add_task(_build_async, service_date, target)
     return {"service_date": service_date, "status_url": f"/runs/{service_date}/build/status"}
+
+
+@app.post("/runs/{service_date}/open")
+def open_draft(service_date: str, target: str = "keynote") -> dict:
+    """Open the built deck on this Mac: the .key in Keynote, or reveal the .probundle in Finder (#274).
+
+    The server and the browser share one Mac in the local app, so this just runs `open` / `open -R`.
+    """
+    if target not in ("keynote", "pro"):
+        raise HTTPException(status_code=400, detail="target must be 'keynote' or 'pro'")
+    try:
+        store.path_for(service_date)  # validate the date shape
+    except ValueError:
+        raise HTTPException(status_code=400, detail="service_date must be YYYY-MM-DD")
+    ext = "key" if target == "keynote" else "probundle"
+    deck = Path(f"data/drafts/draft-{service_date}.{ext}")
+    if not deck.exists():
+        raise HTTPException(status_code=404, detail="no built deck for that date")
+    cmd = ["open", str(deck)] if target == "keynote" else ["open", "-R", str(deck)]
+    subprocess.run(cmd, check=False)
+    return {"opened": str(deck)}
 
 
 @app.get("/runs/{service_date}/build/status")

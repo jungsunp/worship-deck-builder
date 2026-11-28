@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Original artwork drawn for this project (CC0 / public domain): a cross over lyric-slide lines. -->
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#1e3a8a"/><stop offset="1" stop-color="#0f1f4d"/></linearGradient></defs>
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="url(#g)"/>
+  <rect x="456" y="190" width="112" height="420" rx="20" fill="#fff"/>
+  <rect x="336" y="300" width="352" height="112" rx="20" fill="#fff"/>
+  <rect x="236" y="690" width="552" height="46" rx="23" fill="#93b4ff"/>
+  <rect x="316" y="775" width="392" height="46" rx="23" fill="#93b4ff" opacity="0.7"/>
+</svg>

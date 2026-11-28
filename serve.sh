@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Start the worship-deck review/build web app.
-# Frees the port, loads .env, then runs uvicorn bound to all interfaces
-# (so an iPhone can reach it over Wi-Fi/Tailscale).
+# Frees the port, loads .env, then runs uvicorn bound to loopback
 #
 # Run it from a git worktree and it serves *that worktree's* code against the main
 # checkout's .env / .venv / data — a worktree has none of those (all git-ignored), which
@@ -22,4 +21,4 @@ set -a && source .env && set +a
 # The venv installs worship_deck editable from the main checkout, so this is what puts a
 # worktree's branch ahead of it; from the main checkout itself it is a harmless no-op.
 export PYTHONPATH="$here/src"
-exec .venv/bin/uvicorn worship_deck.web.app:app --host 0.0.0.0 --port "$port" "$@"
+exec .venv/bin/uvicorn worship_deck.web.app:app --host 127.0.0.1 --port "$port" "$@"

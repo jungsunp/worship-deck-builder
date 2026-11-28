@@ -57,3 +57,5 @@ venv/
 # ---- Allow synthetic test fixtures (anonymized only — never real church data) ----
 !tests/fixtures/
 !tests/fixtures/**
+
+Worship Deck.app/

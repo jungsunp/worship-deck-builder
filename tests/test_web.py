@@ -1577,3 +1577,21 @@ def test_save_and_list_worship_library(tmp_path, monkeypatch) -> None:
 def test_save_worship_library_requires_title(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(library, "WORSHIP_DIR", tmp_path / "worship")
     assert client.post("/library/worship", json={"title": " ", "lines": ["x"]}).status_code == 400
+
+
+def test_open_draft_keynote_and_pro(_runs, monkeypatch, tmp_path) -> None:
+    """#274: one click opens the .key in Keynote or reveals the .probundle in Finder."""
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "data/drafts").mkdir(parents=True)
+    calls: list = []
+    monkeypatch.setattr(app_module.subprocess, "run", lambda *a, **kw: calls.append(a[0]))
+    assert client.post(f"/runs/{_runs}/open?target=keynote").status_code == 404
+    for ext in ("key", "probundle"):
+        (tmp_path / f"data/drafts/draft-{_runs}.{ext}").write_text("x")
+    assert client.post(f"/runs/{_runs}/open?target=keynote").status_code == 200
+    assert client.post(f"/runs/{_runs}/open?target=pro").status_code == 200
+    assert calls == [
+        ["open", f"data/drafts/draft-{_runs}.key"],
+        ["open", "-R", f"data/drafts/draft-{_runs}.probundle"],
+    ]
+    assert client.post(f"/runs/{_runs}/open?target=bad").status_code == 400

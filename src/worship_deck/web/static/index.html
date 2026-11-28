@@ -37,8 +37,12 @@
            border: 1px solid var(--red); border-radius: var(--radius);
            background: #fff; color: var(--red); }
 </style>
+<script>  // first run (#283): no ESV key yet → go to setup
+fetch('/setup/status').then(r => r.json()).then(s => { if (!s.esv_set) location.href = '/setup'; }).catch(() => {});
+</script>
 </head>
 <body>
+<a href="/setup" style="float:right">⚙ 설정</a>
 <h1>Worship Deck</h1>
 <div class="stepper">
   <span class="step" data-step="upload"><span class="dot">○</span>업로드</span>
