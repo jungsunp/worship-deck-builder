@@ -45,6 +45,23 @@ _UA = (
 )
 
 
+def _wait_until_valid(token: str) -> None:
+    """Sleep until the JWT's ``nbf`` — bibletoppt issues tokens ~9s before they work (else 401)."""
+    import base64
+    import json
+    import time
+
+    try:
+        payload = token.split(".")[1]
+        nbf = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))["nbf"]
+    except (IndexError, ValueError, KeyError):
+        time.sleep(10)
+        return
+    delay = nbf - time.time()
+    if delay > 0:
+        time.sleep(delay + 0.5)
+
+
 def download_hymn_ppt(number: str, dest_dir: Path, design: str = DEFAULT_DESIGN) -> Path:
     """Download the 찬송가 PPT for *number* from bibletoppt; return the saved .pptx path.
 
@@ -72,6 +89,8 @@ def download_hymn_ppt(number: str, dest_dir: Path, design: str = DEFAULT_DESIGN)
     token = token_resp.json().get("token")
     if not token:
         raise RuntimeError(f"bibletoppt returned no download token for hymn {number}")
+
+    _wait_until_valid(token)
 
     file_resp = httpx.get(
         f"{BIBLETOPPT}/api/download",
