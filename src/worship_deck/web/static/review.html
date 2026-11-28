@@ -611,7 +611,12 @@ function appendSuggestion(sd, song, s) {
     line(`곡 ${g.continuation_of + 1}에 이어지는 악보입니다 — 가사가 없으니 ✕로 삭제하세요`);
   } else if (g.sections) {  // a note-only record (song not on gasazip) has nothing to apply
     const ap = document.createElement('button'); ap.type = 'button'; ap.className = 'suggapply';
-    ap.textContent = '적용'; ap.onclick = () => applySuggestion(s, g);
+    // 적용됨 while the song still holds exactly this suggestion's cards and order (survives a save).
+    const same = (song.arrangement || '') === (g.arrangement || '')
+      && JSON.stringify((song.sections || []).map(c => [c.label, c.lines]))
+         === JSON.stringify(g.sections.map(c => [c.label, c.lines]));
+    ap.disabled = same;
+    ap.textContent = same ? '적용됨' : '적용'; ap.onclick = () => applySuggestion(s, g);
     hd.appendChild(ap);
     line('구간: ' + (g.sections || []).map(c => c.label).join(' · '));
     line('진행: ' + (g.arrangement || '(없음)'));
