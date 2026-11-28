@@ -1,10 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- Original artwork drawn for this project (CC0 / public domain): a cross over lyric-slide lines. -->
-  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#1e3a8a"/><stop offset="1" stop-color="#0f1f4d"/></linearGradient></defs>
-  <rect x="64" y="64" width="896" height="896" rx="200" fill="url(#g)"/>
-  <rect x="456" y="190" width="112" height="420" rx="20" fill="#fff"/>
-  <rect x="336" y="300" width="352" height="112" rx="20" fill="#fff"/>
-  <rect x="236" y="690" width="552" height="46" rx="23" fill="#93b4ff"/>
-  <rect x="316" y="775" width="392" height="46" rx="23" fill="#93b4ff" opacity="0.7"/>
+  <!-- Original artwork drawn for this project (CC0 / public domain): a stack of slides with a
+       chapel (cross, gabled roof, arched door) and a lightning bolt for "built automatically". -->
+  <g transform="translate(64,64) scale(8.96)">
+    <rect width="100" height="100" rx="22" fill="#12B76A"/>
+    <rect x="28" y="14" width="56" height="36" rx="6" fill="#fff" opacity="0.4"/>
+    <rect x="22" y="22" width="56" height="38" rx="6" fill="#fff" opacity="0.7"/>
+    <rect x="14" y="31" width="60" height="42" rx="6" fill="#fff"/>
+    <rect x="42.9" y="34" width="2.4" height="10" fill="#12B76A"/>
+    <rect x="40.4" y="37" width="7.4" height="2.4" fill="#12B76A"/>
+    <polygon points="27,57 44.1,43 61,57" fill="#12B76A"/>
+    <rect x="31" y="55" width="26" height="18" fill="#12B76A"/>
+    <rect x="40" y="61" width="8" height="12" rx="4" fill="#fff"/>
+    <rect x="40" y="67" width="8" height="6" fill="#fff"/>
+    <circle cx="76" cy="73" r="15" fill="#FFD43B"/>
+    <path d="M79 62 L70 75 L76 75 L73 85 L83 71 L77 71 Z" fill="#7A4B00"/>
+  </g>
 </svg>
