@@ -1516,6 +1516,11 @@ async function generate(target) {
           + (floor.length ? '\n⚠ ' + floor.join(', ') + '은 최소 크기(60pt)라 넘칠 수 있어요 — 내용을 줄이고 다시 생성하세요'
                           : '\n내용을 줄이고 다시 생성하면 원래 크기로 보입니다'));
       }
+      const ob = document.createElement('button');
+      ob.type = 'button'; ob.className = 'pdf-link';
+      ob.textContent = target === 'keynote' ? '📂 Keynote에서 열기' : '📂 Finder에서 보기';
+      ob.onclick = () => fetch('/runs/' + date + '/open?target=' + target, {method: 'POST'});
+      document.getElementById('status').append('\n', ob);
       if (s.pdf) {  // tap to preview the rendered slides inline on the phone (#23)
         const a = document.createElement('a');
         a.href = s.pdf; a.target = '_blank'; a.className = 'pdf-link';

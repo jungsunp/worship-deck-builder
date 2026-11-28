@@ -1178,6 +1178,27 @@ def build_run(service_date: str, background_tasks: BackgroundTasks, target: str 
     return {"service_date": service_date, "status_url": f"/runs/{service_date}/build/status"}
 
 
+@app.post("/runs/{service_date}/open")
+def open_draft(service_date: str, target: str = "keynote") -> dict:
+    """Open the built deck on this Mac: the .key in Keynote, or reveal the .probundle in Finder (#274).
+
+    The server and the browser share one Mac in the local app, so this just runs `open` / `open -R`.
+    """
+    if target not in ("keynote", "pro"):
+        raise HTTPException(status_code=400, detail="target must be 'keynote' or 'pro'")
+    try:
+        store.path_for(service_date)  # validate the date shape
+    except ValueError:
+        raise HTTPException(status_code=400, detail="service_date must be YYYY-MM-DD")
+    ext = "key" if target == "keynote" else "probundle"
+    deck = Path(f"data/drafts/draft-{service_date}.{ext}")
+    if not deck.exists():
+        raise HTTPException(status_code=404, detail="no built deck for that date")
+    cmd = ["open", str(deck)] if target == "keynote" else ["open", "-R", str(deck)]
+    subprocess.run(cmd, check=False)
+    return {"opened": str(deck)}
+
+
 @app.get("/runs/{service_date}/build/status")
 def build_status(service_date: str) -> dict:
     try:
