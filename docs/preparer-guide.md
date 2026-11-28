@@ -8,9 +8,15 @@ For whoever prepares the Sunday worship deck. You do not need to know Python or 
 1. Get the project folder (`git clone https://github.com/jungsunp/worship-deck-builder`, or the
    folder you were handed). Keep the `master.key` Keynote template you were handed privately —
    you pick it on the setup page in step 3.
-2. Double-click **`Install Worship Deck.command`**. If macOS says it can't be opened, right-click
-   it → **Open** → **Open**. It asks for your Mac password once (Homebrew) and may open Apple's
-   Command Line Tools window — finish that, then double-click the installer again.
+2. Download `Install-Worship-Deck.zip` from the project's **installer** release page and unzip it.
+   Double-click **`Install Worship Deck.command`**.
+   - **macOS will block it the first time** ("Apple could not verify … is free of malware").
+     That is normal for a file Apple hasn't reviewed. Click **Done** (not "Move to Trash"), then
+     open **System Settings → Privacy & Security**, scroll to the Security section, click **Open
+     Anyway** next to "Install Worship Deck.command was blocked", and enter your Mac password.
+     Double-click the file again and click **Open**. You only do this once.
+   - It may open Apple's Command Line Tools window — click **Install** and wait; it continues by
+     itself. It asks for your Mac password once more (Homebrew).
 3. The installer only installs software. The first time you open the app (next section) its
    **설정** page asks for your **own ESV API key** — everyone signs up for their own (free, takes a
    minute, non-commercial: <https://api.esv.org/>); don't share keys. Use the **테스트** button and the Keynote template (**템플릿 선택…**). Seasonal templates: add
@@ -62,6 +68,7 @@ installer again) to force an update and re-check dependencies.
 | Bible lookup fails / 설정 says the key is missing | Open **설정** (⚙ on the home page), paste a key from api.esv.org, press 테스트 then 저장. No restart needed. |
 | `MISSING LibreOffice` / `poppler` / `protobuf` | Run the installer again (needs internet), or `brew install --cask libreoffice` / `brew install poppler protobuf`. |
 | Keynote build says there is no template | Open **설정** and choose the `.key` file with 템플릿 선택…. |
+| "Apple could not verify … is free of malware" when opening the installer | See step 2 of Install: System Settings → Privacy & Security → **Open Anyway**. |
 | Opening the app does nothing / "not installed" | Run the installer again; check `logs/server.log`. |
 | Keynote build hangs or errors | Keynote must be installed and you logged in. Allow Terminal/Worship Deck to control Keynote in System Settings → Privacy & Security → Automation. |
 | "가사가 비어 있는 곡" when building | A song has no lyrics: open 찬양 in review and pick a candidate or fill it in. |
