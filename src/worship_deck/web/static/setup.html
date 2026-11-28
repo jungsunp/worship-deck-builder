@@ -5,50 +5,47 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Worship Deck — 설정</title>
 <link rel="icon" href="/static/favicon.svg">
-<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/app.css?v=284">
 <style>
-  body { padding: var(--space-6); max-width: 720px; margin: 0 auto; }
-  input[type=password], input[type=text] { width: 100%; box-sizing: border-box; padding: var(--space-2);
-        border: 1px solid var(--gray-200); border-radius: var(--radius); font-size: 14px; }
-  button { padding: 0.45rem 0.9rem; border-radius: var(--radius); border: 1px solid var(--blue);
-           background: #fff; color: var(--blue); cursor: pointer; font-size: 0.95rem; }
-  button.primary { background: var(--blue); color: #fff; }
+  main { max-width: 720px; }
+  input[type=password], input[type=text] { width: 100%; }
   .row { display: flex; gap: var(--space-2); margin-top: var(--space-2); align-items: center; }
   .msg { margin-top: var(--space-2); font-size: 0.9rem; }
   .msg.ok { color: var(--green); } .msg.err { color: var(--red); }
-  .dep { display: flex; gap: var(--space-2); padding: 0.3rem 0; }
-  .dep .m { width: 1.2rem; flex: none; font-weight: 700; }
+  .card h2 { margin: 0 0 var(--space-2); }
+  .dep { display: flex; gap: var(--space-2); padding: 3px 0; align-items: center; }
+  .dep .m { flex: none; display: inline-flex; }
   .dep .m.ok { color: var(--green); } .dep .m.no { color: var(--red); }
   .dep .fix { color: var(--gray-600); font-size: 0.85rem; }
 </style>
 </head>
-<body>
-<a href="/">← 홈</a>
-<h1>설정</h1>
-
+<body data-page="setup" data-title="설정">
+<main>
 <div class="card">
-  <h2 style="margin-top:0">ESV API 키 <span id="esvState"></span></h2>
-  <p class="hint">영어 성경 본문 조회에 필요합니다. <a href="https://api.esv.org/" target="_blank" rel="noopener">무료 키 받기</a> (비영리 용도)</p>
+  <h2>ESV API 키 <span id="esvState"></span></h2>
+  <p class="hint">영어 성경 본문 조회에 필요합니다. 무료 키는 api.esv.org 에서 받을 수 있습니다 (비영리 용도).</p>
+  <button type="button" class="btn sm" onclick="window.open('https://api.esv.org/', '_blank', 'noopener')">키 받기</button>
   <input type="password" id="esvKey" autocomplete="off" placeholder="키를 붙여넣으세요 (저장된 키는 표시되지 않습니다)">
-  <div class="row"><button type="button" id="testBtn">테스트</button>
-    <button type="button" class="primary" id="saveBtn">저장</button></div>
+  <div class="row"><button type="button" class="btn" id="testBtn">테스트</button>
+    <button type="button" class="btn primary" id="saveBtn">저장</button></div>
   <div class="msg" id="esvMsg"></div>
 </div>
 
 <div class="card">
-  <h2 style="margin-top:0">Keynote 템플릿</h2>
+  <h2>Keynote 템플릿</h2>
   <p class="hint">Keynote 덱을 만들 때만 필요합니다 (ProPresenter 덱은 필요 없음). <code>templates/</code> 폴더의 .key 파일 중에서 고릅니다.</p>
   <select id="tpl"></select>
-  <div class="row"><button type="button" id="pickBtn">템플릿 선택…</button>
+  <div class="row"><button type="button" class="btn" id="pickBtn">템플릿 선택…</button>
     <input type="file" id="tplFile" accept=".key" hidden></div>
   <div class="msg" id="tplMsg"></div>
 </div>
 
 <div class="card">
-  <h2 style="margin-top:0">필요한 프로그램</h2>
+  <h2>필요한 프로그램</h2>
   <div id="deps"></div>
 </div>
-
+</main>
+<script src="/static/shell.js?v=284"></script>
 <script>
 const $ = id => document.getElementById(id);
 const post = (url, body) => fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -57,7 +54,7 @@ const say = (el, text, ok) => { el.textContent = text; el.className = 'msg ' + (
 
 async function load() {
   const s = await (await fetch('/setup/status')).json();
-  $('esvState').textContent = s.esv_set ? '✓ 저장됨' : '— 필요';
+  $('esvState').textContent = s.esv_set ? '· 저장됨' : '· 필요';
   $('esvState').style.color = s.esv_set ? 'var(--green)' : 'var(--amber)';
   const sel = $('tpl'); sel.innerHTML = '';
   if (!s.templates.length) sel.append(new Option('(템플릿 없음 — 선택… 으로 추가)', ''));
@@ -65,7 +62,7 @@ async function load() {
   $('deps').innerHTML = '';
   s.deps.forEach(d => {
     const row = document.createElement('div'); row.className = 'dep';
-    const m = document.createElement('span'); m.className = 'm ' + (d.ok ? 'ok' : 'no'); m.textContent = d.ok ? '✓' : '✕';
+    const m = document.createElement('span'); m.className = 'm ' + (d.ok ? 'ok' : 'no'); m.append(icon(d.ok ? 'check' : 'x'));
     const t = document.createElement('span'); t.textContent = d.label;
     row.append(m, t);
     if (!d.ok) { const f = document.createElement('span'); f.className = 'fix'; f.textContent = '— ' + d.fix; row.append(f); }

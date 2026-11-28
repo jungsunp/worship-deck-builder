@@ -38,7 +38,18 @@ app = FastAPI(title="Worship Deck")
 # Pages are static files (#131): app.py is API-only. review.html reads its date from
 # location.pathname, so one file serves every /review/{date}. Shared tokens in app.css.
 STATIC_DIR = Path(__file__).parent / "static"
-app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+
+class _RevalidatingStatic(StaticFiles):
+    """Shared CSS/JS are edited between app updates; without this the webview keeps stale ones."""
+
+    async def get_response(self, path, scope):
+        resp = await super().get_response(path, scope)
+        resp.headers["Cache-Control"] = "no-cache"
+        return resp
+
+
+app.mount("/static", _RevalidatingStatic(directory=STATIC_DIR), name="static")
 
 _IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg"}
 
