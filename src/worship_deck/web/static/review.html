@@ -2,19 +2,50 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Worship Deck — 검토</title>
 <link rel="icon" href="/static/favicon.svg">
 <link rel="stylesheet" href="/static/app.css">
 <style>
-  body { padding-bottom: calc(6rem + var(--safe-bottom)); }  /* keep content above stickybar */
+  /* Desktop app layout (#280): toolbar on top, section sidebar left, one section at a time. */
+  body { padding: 0; }
+  input, textarea, select { font-size: 14px; }
+  .toolbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center;
+             gap: var(--space-4); padding: var(--space-2) var(--space-4); background: #fff;
+             border-bottom: 1px solid var(--gray-200); }
+  .toolbar h1 { margin: 0; font-size: 1.1rem; white-space: nowrap; }
+  .toolbar .stepper { flex: 1; margin: 0; min-width: 0; }
+  .tbbtns { display: flex; gap: var(--space-2); flex: none; }
+  .tbbtns button { padding: 0.45rem 0.9rem; font-size: 0.95rem; border-radius: var(--radius);
+                   border: 1px solid var(--green); background: var(--green); color: #fff; cursor: pointer; }
+  .tbbtns button:disabled { opacity: 0.45; cursor: default; }
+  .tbbtns .secondary { background: #fff; color: var(--green); }
+  .layout { display: grid; grid-template-columns: 210px minmax(0, 1fr); align-items: start; }
+  #side { position: sticky; top: 56px; height: calc(100vh - 56px); overflow-y: auto;
+          border-right: 1px solid var(--gray-200); padding: var(--space-2) 0; box-sizing: border-box; }
+  .sideitem { display: flex; align-items: center; justify-content: space-between; width: 100%;
+              padding: 0.55rem var(--space-4); border: 0; border-left: 3px solid transparent;
+              background: none; font-size: 0.95rem; text-align: left; cursor: pointer; }
+  .sideitem:hover { background: #f5f5f5; }
+  .sideitem.sel { background: #eef4ff; border-left-color: var(--blue); font-weight: 600; }
+  .sideitem .sb { font-size: 0.8rem; color: var(--gray-600); }
+  .sideitem .sb.ok { color: var(--green); } .sideitem .sb.edit { color: var(--blue); }
+  .sideitem .sb.warn { color: var(--amber); } .sideitem .sb.sug { color: var(--purple); font-weight: 600; }
+  main { padding: var(--space-4) var(--space-6); max-width: 960px; min-width: 0; }
+  .secnav { display: flex; justify-content: space-between; margin: var(--space-2) 0; }
+  .secnav button { padding: 0.4rem 0.9rem; border: 1px solid var(--gray-200);
+                   border-radius: var(--radius); background: #fff; color: var(--blue); cursor: pointer; }
+  #order .row, #order .seccard { display: none; }
+  #order .seccard.sel { display: block; }
+  .sechead { cursor: default; }
+  .sechead .caret { display: none; }
   .hint { color: var(--gray-600); font-size: 0.85rem; margin: 0.25rem 0 0.75rem; }
   /* Worship-order rows that carry no editor (기도, 축도, …) stay as plain compact rows. */
   .row { border: 1px solid var(--gray-100); border-radius: var(--radius);
          padding: 0.5rem 0.75rem; margin: 0.5rem 0; }
   .part { font-weight: 600; } .meta { color: var(--gray-600); font-size: 0.85rem; }
   /* Collapsible section card: whole header is the ≥44px toggle target. */
-  .seccard { padding: 0; scroll-margin-top: 60px; }  /* clear the sticky chips on jump */
+  .seccard { padding: 0; }
   .sechead { display: flex; align-items: center; gap: 0.5rem; min-height: 44px;
              box-sizing: border-box; padding: var(--space-2) var(--space-3); cursor: pointer; }
   .sechead .caret { color: var(--gray-500); font-size: 0.8rem; flex: none; }
@@ -168,12 +199,11 @@
               color: var(--blue); font-weight: 600; text-decoration: underline; }
   /* Both builds are purple so they read as a pair; Keynote (the fallback that still runs the
      service) is filled, ProPresenter outlined — 저장 stays the green .secondary beside them. */
-  .stickybar #generate, .stickybar #generatePro { font-size: 1rem; }
-  .stickybar #generate { background: var(--purple); }
-  .stickybar #generate:disabled { background: #c4b5fd; }
-  .stickybar #generatePro { background: #fff; color: var(--purple);
+  .tbbtns #generate { background: var(--purple); }
+  .tbbtns #generate:disabled { background: #c4b5fd; }
+  .tbbtns #generatePro { background: #fff; color: var(--purple);
                             border: 1px solid var(--purple); }
-  .stickybar #generatePro:disabled { background: #fff; color: #c4b5fd; border-color: #c4b5fd; }
+  .tbbtns #generatePro:disabled { background: #fff; color: #c4b5fd; border-color: #c4b5fd; }
   a { color: var(--blue); }
   /* 교회소식 photo collage uploads: thumbnails with reorder/delete */
   .photogrid { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
@@ -194,6 +224,7 @@
 </style>
 </head>
 <body>
+<header class="toolbar">
 <a href="/">← 홈</a>
 <h1><span id="date"></span> 검토</h1>
 <div class="stepper">
@@ -205,16 +236,21 @@
   <span class="sep"></span>
   <span class="step" data-step="build"><span class="dot">○</span>빌드</span>
 </div>
-<div class="chips" id="chips"></div>
-<div class="card" id="status" hidden></div>
-<div class="card warn" id="warnCard" hidden></div>
-<p class="hint">전체 예배 순서대로 — 성가대 · 봉헌 · 광고는 해당 순서 자리에서 편집합니다.</p>
-<div id="order"></div>
-
-<div class="stickybar">
-  <button type="button" class="secondary" id="save" onclick="save()">저장</button>
+<div class="tbbtns">
+  <button type="button" class="secondary" id="save" onclick="save()" title="⌘S">저장 ⌘S</button>
   <button type="button" id="generate" onclick="generate('keynote')">Keynote 덱</button>
   <button type="button" id="generatePro" onclick="generate('pro')">ProPresenter 덱</button>
+</div>
+</header>
+<div class="layout">
+<nav id="side" aria-label="섹션"></nav>
+<main>
+<div class="card" id="status" hidden></div>
+<div class="card warn" id="warnCard" hidden></div>
+<div class="secnav" id="navTop"></div>
+<div id="order"></div>
+<div class="secnav" id="navBottom"></div>
+</main>
 </div>
 <script>
 const date = location.pathname.split('/').pop();
@@ -337,11 +373,10 @@ function plainRow(row) {
 }
 
 function sectionCard(sec, row) {
-  if (!(sec.key in collapsed)) collapsed[sec.key] = !(sec.open || sec.missing());
+  collapsed[sec.key] = false;  // one section at a time (#280): the selected card is always open
   const card = document.createElement('div');
   card.className = 'card seccard'; card.id = 'sec-' + sec.key;
   const head = document.createElement('div'); head.className = 'sechead';
-  head.onclick = () => toggleSec(sec.key);
   const caret = document.createElement('span'); caret.className = 'caret';
   caret.textContent = collapsed[sec.key] ? '▶' : '▼';
   const part = document.createElement('span'); part.className = 'part';
@@ -365,6 +400,21 @@ function setBadge(el, sec) {
   if (edited[sec.key]) { el.className = 'badge edit'; el.textContent = '✎'; }
   else if (sec.missing()) { el.className = 'badge warn'; el.textContent = '⚠'; }
   else { el.className = 'badge ok'; el.textContent = '✓'; }
+  updateSide(sec);
+}
+// Sidebar status (#280): 제안 N pending /prep-week suggestions, ✎ edited, 없음 missing, ✓ done.
+function sugCount(key) {
+  const k = {opening: 'worship_songs', announce: 'announcements', sermonsong: 'worship_after_sermon'}[key];
+  return k ? (suggestions[k] || []).length : 0;
+}
+function updateSide(sec) {
+  const el = document.querySelector('#side [data-key="' + sec.key + '"] .sb');
+  if (!el) return;
+  const n = sugCount(sec.key);
+  if (edited[sec.key]) { el.className = 'sb edit'; el.textContent = '✎'; }
+  else if (sec.missing()) { el.className = 'sb warn'; el.textContent = '없음'; }
+  else if (n) { el.className = 'sb sug'; el.textContent = '제안 ' + n; }
+  else { el.className = 'sb ok'; el.textContent = '✓'; }
 }
 function markEdited(key) {
   if (edited[key]) return;
@@ -373,28 +423,65 @@ function markEdited(key) {
   if (el) setBadge(el, SECTIONS.find(s => s.key === key));
 }
 
-function toggleSec(key) {
-  collapsed[key] = !collapsed[key];
-  const body = document.getElementById('body-' + key);
-  body.hidden = collapsed[key];
-  document.querySelector('#sec-' + key + ' .caret').textContent = collapsed[key] ? '▶' : '▼';
-  if (!collapsed[key]) body.querySelectorAll('textarea').forEach(autogrow);
+let curKey = null;
+function cardKeys() {
+  return [...document.querySelectorAll('#order .seccard')].map(c => c.id.slice(4));
 }
-function jumpTo(key) {
-  if (collapsed[key]) toggleSec(key);
-  document.getElementById('sec-' + key).scrollIntoView({behavior: 'smooth', block: 'start'});
+// Show one section; the URL hash (#hymn) keeps it across reloads. All cards stay in the DOM
+// (CSS hides the rest) so syncFromDom/save round-trips every section.
+function select(key, push = true) {
+  const keys = cardKeys();
+  if (!keys.length) return;
+  if (!keys.includes(key)) key = keys[0];
+  curKey = key;
+  document.querySelectorAll('#order .seccard').forEach(c => c.classList.toggle('sel', c.id === 'sec-' + key));
+  document.querySelectorAll('#side .sideitem').forEach(b => b.classList.toggle('sel', b.dataset.key === key));
+  if (push && location.hash !== '#' + key) history.replaceState(null, '', '#' + key);
+  const i = keys.indexOf(key);
+  const nav = (host, top) => {
+    host.innerHTML = '';
+    const mk = (k, txt) => { const b = document.createElement('button'); b.type = 'button';
+      b.textContent = txt; b.onclick = () => select(k); return b; };
+    const label = k => document.querySelector('#sec-' + k + ' .part').textContent;
+    host.append(i > 0 ? mk(keys[i - 1], '← 이전: ' + label(keys[i - 1])) : document.createElement('span'),
+                i < keys.length - 1 ? mk(keys[i + 1], '다음: ' + label(keys[i + 1]) + ' →') : document.createElement('span'));
+  };
+  nav(document.getElementById('navTop')); nav(document.getElementById('navBottom'));
+  growVisible();
+  window.scrollTo(0, 0);
 }
-function renderChips() {
-  const bar = document.getElementById('chips');
+function step(delta) {
+  const keys = cardKeys(); const i = keys.indexOf(curKey) + delta;
+  if (i >= 0 && i < keys.length) select(keys[i]);
+}
+function renderChips() {  // the sidebar (name kept for its callers)
+  const bar = document.getElementById('side');
   bar.innerHTML = '';
   document.querySelectorAll('#order .seccard').forEach(card => {
     const sec = SECTIONS.find(s => 'sec-' + s.key === card.id);
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip';
-    b.textContent = sec.chip;
-    b.onclick = () => jumpTo(sec.key);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'sideitem';
+    b.dataset.key = sec.key;
+    const t = document.createElement('span'); t.textContent = card.querySelector('.part').textContent;
+    const sb = document.createElement('span'); sb.className = 'sb';
+    b.append(t, sb);
+    b.onclick = () => select(sec.key);
     bar.appendChild(b);
+    updateSide(sec);
   });
+  select(location.hash.slice(1) || curKey);
 }
+document.getElementById('side').addEventListener('keydown', e => {
+  if (e.metaKey || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
+  e.preventDefault(); step(e.key === 'ArrowDown' ? 1 : -1);
+  const b = document.querySelector('#side .sideitem.sel'); if (b) b.focus();
+});
+window.addEventListener('keydown', e => {
+  if (!e.metaKey || e.altKey || e.ctrlKey) return;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); step(e.key === 'ArrowDown' ? 1 : -1); }
+  else if (/^[1-8]$/.test(e.key)) { e.preventDefault(); const k = cardKeys()[Number(e.key) - 1]; if (k) select(k); }
+  else if (e.key === 's') { e.preventDefault(); save(); }
+});
+window.addEventListener('hashchange', () => select(location.hash.slice(1), false));
 
 // Auto-grow textareas (#112): the whole song is visible — no inner scroll, no manual resize.
 // Grown on input, after render, and when a collapsed section (scrollHeight 0) is expanded.
@@ -405,7 +492,7 @@ function autogrow(ta) {
   window.scrollTo(0, y);
 }
 function growVisible() {
-  document.querySelectorAll('#order .secbody:not([hidden]) textarea').forEach(autogrow);
+  document.querySelectorAll('#order .seccard.sel textarea').forEach(autogrow);
 }
 document.getElementById('order').addEventListener('input', e => {
   if (e.target.tagName === 'TEXTAREA') autogrow(e.target);
