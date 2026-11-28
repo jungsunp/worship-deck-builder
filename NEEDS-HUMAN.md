@@ -4,9 +4,11 @@
   dependency already existed. On a clean Mac check: Command Line Tools prompt → re-run, Homebrew
   install (asks for a password), `brew install` steps, Gatekeeper "right-click → Open" on the
   `.command` files.
-- **`templates/master.key` is not in git** (`*.key` is ignored), so a fresh clone fails the
-  installer's "Keynote template" check until you hand over the file. Decide how to ship it
-  (private release asset, shared drive, or commit with `git add -f`).
+- **`templates/master.key` is not in git, and stays out (decided).** The repo is public and the
+  deck is ~28 MB with church media, so it can't ship with the code. The preparer gets the file
+  privately and picks it on the first-run setup page (#283, not built yet). Until then the
+  installer's "Keynote template" check reports MISSING on a clean clone and the file is copied
+  into `templates/` by hand.
 - **Design choice made for me (#158):** `data/` stays inside the install folder (today's layout),
   not `~/Library/Application Support`. Updates never touch it, but deleting the folder deletes runs.
 - **Distribution (#275):** the updater assumes a `git clone` install (`git pull --ff-only`).
