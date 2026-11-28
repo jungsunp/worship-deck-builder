@@ -13,8 +13,8 @@ say() { printf '\n▶ %s\n' "$*"; }
 say "Xcode Command Line Tools"
 if ! xcode-select -p >/dev/null 2>&1; then
   xcode-select --install 2>/dev/null || true
-  echo "A window opened asking to install the Command Line Tools. Finish it, then run this installer again."
-  exit 2
+  echo "A window opened asking to install Apple's Command Line Tools. Click Install; waiting for it to finish…"
+  until xcode-select -p >/dev/null 2>&1; do sleep 5; done
 fi
 
 # 2. Homebrew
