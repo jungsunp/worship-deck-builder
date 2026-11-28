@@ -5,9 +5,8 @@ For whoever prepares the Sunday worship deck. You do not need to know Python or 
 
 ## 1. Install (once)
 
-1. Get the project folder (`git clone https://github.com/jungsunp/worship-deck-builder`, or the
-   folder you were handed). Keep the `master.key` Keynote template you were handed privately —
-   you pick it on the setup page in step 3.
+1. Keep the `master.key` Keynote template you were handed privately — you pick it on the setup
+   page in step 3. Nothing else to download first: the installer fetches the project itself.
 2. Download `Install-Worship-Deck.zip` from the project's **installer** release page and unzip it.
    Double-click **`Install Worship Deck.command`**.
    - **macOS will block it the first time** ("Apple could not verify … is free of malware").
