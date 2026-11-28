@@ -7,7 +7,6 @@ set -uo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
-interactive=0; [[ -t 0 ]] && interactive=1
 say() { printf '\n▶ %s\n' "$*"; }
 
 # 1. Xcode Command Line Tools (swift, git) — the installer window is Apple's, not ours.
@@ -45,20 +44,10 @@ if [[ -z "$py" ]]; then echo "No Python 3.11+ found."; else
   command -v protoc >/dev/null && bash scripts/gen_proto.sh
 fi
 
-# 4. .env (created once; never overwritten)
+# 4. .env — created empty-ish once; the ESV key and Keynote template are entered on the app's
+#    setup page (/setup, #283), not here.
 say "Settings (.env)"
-if [[ ! -f .env ]]; then
-  cp .env.example .env
-  sed -i '' "s|^TEMPLATE_KEY=.*|TEMPLATE_KEY=$root/templates/master.key|" .env
-  echo "created .env"
-fi
-if ! grep -q '^ESV_API_KEY=.\+' .env; then
-  if (( interactive )); then
-    echo "The Bible lookup needs a free ESV API key: sign up at https://api.esv.org/ (free, non-commercial)."
-    read -r -p "Paste your ESV API key (or press Enter to add it later in $root/.env): " key
-    [[ -n "${key:-}" ]] && sed -i '' "s|^ESV_API_KEY=.*|ESV_API_KEY=$key|" .env
-  fi
-fi
+if [[ ! -f .env ]]; then cp .env.example .env && chmod 600 .env && echo "created .env"; fi
 
 # 5. Launcher app
 say "Worship Deck.app"
@@ -78,8 +67,6 @@ check() {  # check "label" "how to fix" command...
   local label="$1" fix="$2"; shift 2
   if "$@" >/dev/null 2>&1; then printf '  OK       %s\n' "$label"; else printf '  MISSING  %s — %s\n' "$label" "$fix"; fail=1; fi
 }
-env_has() { grep -q "^$1=.\+" .env; }
-template_ok() { local t; t="$(sed -n 's/^TEMPLATE_KEY=//p' .env | tail -1)"; t="${t/#\~/$HOME}"; [[ -f "$t" ]]; }
 check "Xcode Command Line Tools (swift)" "run: xcode-select --install"            command -v swift
 check "Homebrew"                          "see https://brew.sh"                     command -v brew
 check "LibreOffice (hymn slides)"        "run: brew install --cask libreoffice"    bash -c 'command -v soffice || [[ -d /Applications/LibreOffice.app ]]'
@@ -87,10 +74,8 @@ check "poppler (pdftoppm)"               "run: brew install poppler"            
 check "protobuf (protoc)"                "run: brew install protobuf"              command -v protoc
 check "Python 3.11+ environment"         "re-run this installer"                   .venv/bin/python -c 'import worship_deck'
 check "ProPresenter deck support"        "re-run this installer"                   .venv/bin/python -c 'import worship_deck.propresenter.pb.presentation_pb2'
-check "ESV API key in .env"              "get a free key at https://api.esv.org/ and put it in .env as ESV_API_KEY"  env_has ESV_API_KEY
-check "Keynote template (templates/master.key)" "ask the person who handed this over for master.key and put it in templates/" template_ok
 check "Keynote installed"                "install Keynote from the App Store"      test -d /Applications/Keynote.app
 check "ProPresenter installed"           "install ProPresenter (only needed to open the .probundle)" test -d /Applications/ProPresenter.app
 echo
 if (( fail )); then echo "Some items above are MISSING. Fix them, then run this installer again."; exit 1; fi
-echo "Everything is OK. Open 'Worship Deck' (in ~/Applications) to start."
+echo "Everything is OK. Open 'Worship Deck' (in ~/Applications); its setup page asks for the ESV key and Keynote template."

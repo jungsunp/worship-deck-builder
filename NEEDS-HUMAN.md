@@ -6,9 +6,8 @@
   `.command` files.
 - **`templates/master.key` is not in git, and stays out (decided).** The repo is public and the
   deck is ~28 MB with church media, so it can't ship with the code. The preparer gets the file
-  privately and picks it on the first-run setup page (#283, not built yet). Until then the
-  installer's "Keynote template" check reports MISSING on a clean clone and the file is copied
-  into `templates/` by hand.
+  privately and picks it on the first-run setup page (#283, built). Check the ESV non-commercial
+  terms on sharing one key across a few machines (the issue asks for the answer to be noted).
 - **Design choice made for me (#158):** `data/` stays inside the install folder (today's layout),
   not `~/Library/Application Support`. Updates never touch it, but deleting the folder deletes runs.
 - **Distribution (#275):** the updater assumes a `git clone` install (`git pull --ff-only`).

@@ -6,12 +6,16 @@ For whoever prepares the Sunday worship deck. You do not need to know Python or 
 ## 1. Install (once)
 
 1. Get the project folder (`git clone https://github.com/jungsunp/worship-deck-builder`, or the
-   folder you were handed). Put `master.key` (the Keynote template) in its `templates/` folder.
+   folder you were handed). Keep the `master.key` Keynote template you were handed privately —
+   you pick it on the setup page in step 3.
 2. Double-click **`Install Worship Deck.command`**. If macOS says it can't be opened, right-click
    it → **Open** → **Open**. It asks for your Mac password once (Homebrew) and may open Apple's
    Command Line Tools window — finish that, then double-click the installer again.
-3. When it asks, paste your **ESV API key** (free, non-commercial: <https://api.esv.org/>).
-4. It ends with a self-check. Every line should say `OK`. Anything `MISSING` says what to do;
+3. The installer only installs software. The first time you open the app (next section) its
+   **설정** page asks for your **ESV API key** (free, non-commercial: <https://api.esv.org/>; use
+   the **테스트** button) and the Keynote template (**템플릿 선택…**). Seasonal templates: add
+   another `.key` the same way and switch with the dropdown.
+4. The installer ends with a self-check. Every line should say `OK`. Anything `MISSING` says what to do;
    fix it and run the installer again — it is safe to re-run any time.
 
 You also need **Keynote** and **ProPresenter** installed (ProPresenter only to open the result).
@@ -52,9 +56,9 @@ dependencies and restarts the app. Your `data/` and `.env` are never touched.
 
 | You see | Do this |
 |---|---|
-| Installer self-check `MISSING ESV API key` | Get a key at api.esv.org, put it in `.env` as `ESV_API_KEY=…`, restart the app (stop, then open). |
+| Bible lookup fails / 설정 says the key is missing | Open **설정** (⚙ on the home page), paste a key from api.esv.org, press 테스트 then 저장. No restart needed. |
 | `MISSING LibreOffice` / `poppler` / `protobuf` | Run the installer again (needs internet), or `brew install --cask libreoffice` / `brew install poppler protobuf`. |
-| `MISSING Keynote template` | Put `master.key` in `templates/` (or fix `TEMPLATE_KEY` in `.env`). |
+| Keynote build says there is no template | Open **설정** and choose the `.key` file with 템플릿 선택…. |
 | Opening the app does nothing / "not installed" | Run the installer again; check `logs/server.log`. |
 | Keynote build hangs or errors | Keynote must be installed and you logged in. Allow Terminal/Worship Deck to control Keynote in System Settings → Privacy & Security → Automation. |
 | "가사가 비어 있는 곡" when building | A song has no lyrics: open 찬양 in review and pick a candidate or fill it in. |
