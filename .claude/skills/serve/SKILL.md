@@ -1,27 +1,25 @@
 ---
 name: serve
-description: Start the worship-deck review/build web app (FastAPI/uvicorn) with the project .env loaded, so Bible lookups and lyric transcription actually work and an iPhone can reach it over Wi-Fi/Tailscale. Use whenever the user wants to "start/run the server", or after an assemble fails with "ESV_API_KEY not set".
+description: Start the worship-deck review/build web app (FastAPI/uvicorn) with the project .env loaded, so Bible lookups and lyric transcription actually work. Use whenever the user wants to "start/run the server", or after an assemble fails with "ESV_API_KEY not set".
 ---
 
 # Start the web app
 
 The review/build app is a long-running FastAPI server (inline-HTML pages + JSON endpoints).
-The operator hits it from an iPhone to review the week's auto-detected content and trigger the
+The operator hits it in a browser to review the week's auto-detected content and trigger the
 Keynote build.
 
 ## How to run
 
-One bundled launcher does everything (load `.env` → validate → print the phone URL → exec
+One bundled launcher does everything (load `.env` → validate → print the URL → exec
 uvicorn). From the repo root:
 
 ```bash
-.claude/skills/serve/serve.sh                # 0.0.0.0:8787 — phone/LAN access
-.claude/skills/serve/serve.sh --reload       # add local-dev auto-reload (drop it for phone use)
+.claude/skills/serve/serve.sh                # 127.0.0.1:8787 (local only)
+.claude/skills/serve/serve.sh --reload       # add local-dev auto-reload
 ```
 
-It binds `0.0.0.0` so an iPhone on the same Wi-Fi can reach `http://<mac-lan-ip>:8787/` (the
-script prints the exact URL); off-network access is via Tailscale (#28). Host/port come from
-`WEB_HOST`/`WEB_PORT` in `.env`, defaulting to `0.0.0.0:8787`.
+It binds loopback (`127.0.0.1`) only; host/port come from `WEB_HOST`/`WEB_PORT` in `.env`.
 
 When asked to start the server, run this with `run_in_background: true` (it blocks), then report
 the URLs it printed.
@@ -45,8 +43,6 @@ fail-fasts if `ESV_API_KEY` is empty.
 - `pip install -e ".[dev]"` into the project venv (the script prefers `.venv/bin/uvicorn`).
 - `.env` filled in (`ESV_API_KEY`, `TEMPLATE_KEY`).
 - Xcode Command Line Tools for the Apple Vision OCR step (`swift`).
-- For phone access: macOS firewall set to "Allow" for the Python/uvicorn process; same Wi-Fi, or
-  Tailscale when off-network.
 
 ## After starting
 

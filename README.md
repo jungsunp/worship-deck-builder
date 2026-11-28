@@ -28,11 +28,10 @@ The tool produces a **draft deck for human review** — it never auto-publishes.
 
 ## What needs a Mac
 
-A **Mac is the host**: it runs the web app, Apple Vision OCR on the lead sheets (assemble),
-and opens the finished deck. Phones are the remote — a small **mobile web app**, reached
-privately over a **Tailscale** tailnet (stable MagicDNS hostname, HTTPS via
-`tailscale serve`), lets whoever is on duty **upload the week's files**, review/reorder songs,
-and tap a build button.
+The app runs **locally on the preparer's Mac**: a FastAPI server on `127.0.0.1` plus static
+review pages in the browser. The same Mac runs Apple Vision OCR on the lead sheets (assemble)
+and opens the finished deck. Install and launch it with the installer and `Worship Deck.app`
+(see [Install & run](#install--run)).
 
 The two build targets differ in what they need from that Mac:
 
@@ -43,16 +42,14 @@ The two build targets differ in what they need from that Mac:
 | Time | ~2s | ~60–90s |
 | Output | `data/drafts/draft-YYYY-MM-DD.probundle` | `data/drafts/draft-YYYY-MM-DD.key` + PDF preview |
 
-To run while away, the Mac must stay **awake** (`caffeinate`/`pmset`) and **on the
-tailnet**. See [Remote access & deployment](#remote-access--deployment) for the full plan.
 
 ## Architecture
 
 ```mermaid
 flowchart TD
-    phone["📱 phone"] -->|"HTTPS over Tailscale<br/>(tailscale serve)"| web
+    browser["🖥 browser (localhost)"] --> web
 
-    subgraph mac ["MAC HOST (church Mac mini)"]
+    subgraph mac ["LOCAL MAC"]
         direction TB
         web["web/app.py<br/>FastAPI + static review pages"]
         inbox[("data/inbox<br/>bulletin PDF · lead sheets · choir text")]
@@ -162,8 +159,6 @@ The ProPresenter build has no template: its service order is the sequence of `fi
   [`docs/propresenter-architecture.md`](docs/propresenter-architecture.md#proto-vs-protobuf--the-one-screen-version)).
 - **Keynote** with Terminal/automation permission to control it — only for the Keynote
   fallback build.
-- **Tailscale** for reaching the web app from phones while away — see
-  [Remote access & deployment](#remote-access--deployment).
 
 **Install and configure:**
 
@@ -179,7 +174,7 @@ Fill in `.env` (git-ignored):
 |----------|-------------|
 | `ESV_API_KEY` | Free non-commercial key from [api.esv.org](https://api.esv.org/) — English verse text. |
 | `TEMPLATE_KEY` | Path to the master Keynote template deck (`templates/master.key`; git-ignored, place locally). Keynote fallback only. |
-| `WEB_HOST` / `WEB_PORT` | Web app bind address (defaults `127.0.0.1:8787`). Keep it on loopback in production — `tailscale serve` provides remote access; see [Remote access & deployment](#remote-access--deployment). |
+| `WEB_HOST` / `WEB_PORT` | Web app bind address (defaults `127.0.0.1:8787`). Keep it on loopback. |
 | `NTFY_TOPIC` | *(optional)* [ntfy.sh](https://ntfy.sh/) topic for phone push on failure — leave blank to disable. |
 
 No Anthropic/cloud key is needed — worship-song lyrics are fetched from gasazip.com (no
@@ -218,30 +213,16 @@ One-time setup on that machine — done on mini #1 on 2026-09-09; repeat on any 
 3. **Keep ProPresenter's global transition on Cut.** Generated decks carry no transition of
    their own ([#174](../../issues/174)).
 
-## Remote access & deployment
+## Install & run
 
-The app is reachable from phones **privately over [Tailscale](https://tailscale.com)** and
-is **never exposed to the public internet** (it handles member names + offering amounts).
-This is a v2 effort tracked in issues [#148–#162](../../issues?q=label%3Av2); the access
-model is **locked on Tailscale** — chosen over a Cloudflare tunnel because it is $0 with no
-domain, keeps traffic off the public internet entirely, and is the simplest to hand off.
+The app is a local Mac app for whoever prepares the deck (epic [#272](../../issues/272)).
+It binds **loopback only** (`127.0.0.1`), is **never exposed to the network** (it handles
+member names and offering amounts), and has no login system.
 
-- **Network.** Every operator joins one tailnet. The Mac gets a stable **MagicDNS**
-  hostname and serves the app over HTTPS via `tailscale serve` — no port-forwarding and no
-  open firewall ports. uvicorn binds **loopback only** (`127.0.0.1`); the tailnet is the
-  only way in.
-- **Identity.** There is no app password — the tailnet authenticates each user, and the
-  app reads Tailscale Serve's identity headers (`Tailscale-User-Login`) to attribute each
-  run to a member.
-- **Onboarding.** Non-technical church members install Tailscale once (with a guide/video)
-  and add the app to their home screen; thereafter it's a single tap.
-- **Always-on host.** The production target is a church **Mac mini** that stays powered on,
-  awake (`caffeinate`/`pmset`), and on the tailnet across reboots, with the web app and
-  Tailscale auto-starting via `launchd`.
-
-Tailnet ownership starts on a personal account and will be **transferred to the church's
-account later** (promote it to Owner on the *same* tailnet — never create a new tailnet, or
-every device must re-authenticate).
+- **Install:** double-click `Install Worship Deck.command` (safe to re-run; it doubles as the
+  repair step and ends with a dependency self-check).
+- **Run:** open `Worship Deck.app`; it starts the server if needed and opens the review page.
+- **Update:** double-click `Update Worship Deck.command`; `data/` and `.env` are never touched.
 
 ## Privacy
 

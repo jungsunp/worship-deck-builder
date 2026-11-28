@@ -29,13 +29,10 @@ fi
 }
 echo "✓ ESV_API_KEY loaded"
 
-# 3. Launch. Bind 0.0.0.0 so the iPhone can reach it over Wi-Fi / Tailscale (#28).
-host="${WEB_HOST:-0.0.0.0}"
+# 3. Launch on loopback only (local app, #272).
+host="${WEB_HOST:-127.0.0.1}"
 port="${WEB_PORT:-8787}"
-lan_ip="$(ipconfig getifaddr en0 2>/dev/null || echo '<mac-lan-ip>')"
-echo "→ http://127.0.0.1:${port}/        (this Mac)"
-echo "→ http://${lan_ip}:${port}/   (iPhone on same Wi-Fi — needs macOS firewall 'Allow')"
-echo "  off-network access is via Tailscale (#28)"
+echo "→ http://127.0.0.1:${port}/"
 
 # Prefer the project venv's uvicorn so an un-activated shell still works.
 if [[ -x .venv/bin/uvicorn ]]; then
