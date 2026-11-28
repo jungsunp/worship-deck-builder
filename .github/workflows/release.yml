@@ -1,40 +1,103 @@
 name: Release
 
-# After CI passes on main: (1) fast-forward the `release` branch, which is what installed copies
-# follow and update from (so a broken main never reaches users); (2) rebuild the one-file
-# installer zip on the `installer` release (the zip keeps the executable bit, a raw download of
-# the .command from GitHub does not).
+# Every green CI run on main releases that commit: tag it with today's version (v2026.11.29, then
+# .1, .2 the same day), publish a GitHub Release with generated notes, move the `release` branch
+# (what installs follow and update from on launch) and rebuild the one-file installer zip on the
+# rolling `installer` release (the zip keeps the executable bit, a raw download of the .command
+# from GitHub does not).
+# Rollback, by hand (Actions → Release → Run workflow, or `gh workflow run release.yml -f tag=vX`):
+# re-promotes an older tag. The next merge to main releases forward again. Running it with no tag
+# re-releases main's head (undo a rollback without a new merge).
 on:
   workflow_run:
     workflows: [CI]
     types: [completed]
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to roll back to. Leave empty to re-release main's head."
+        required: false
 
 permissions:
   contents: write
+  actions: read
+
+concurrency: release
 
 jobs:
   release:
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
-          fetch-depth: 0  # full history, or the push to `release` is rejected as non-fast-forward
-      - name: Advance the release branch
-        run: git push origin HEAD:refs/heads/release
+          fetch-depth: 0  # full history + tags, to check the commit is on main and to tag it
+      - name: Pick the version
+        id: pick
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [[ -n "$INPUT_TAG" ]]; then
+            git rev-parse -q --verify "refs/tags/$INPUT_TAG" >/dev/null || { echo "::error::no tag $INPUT_TAG"; exit 1; }
+            tag="$INPUT_TAG"; sha="$(git rev-parse "$INPUT_TAG^{commit}")"; new=
+          else
+            sha="${RUN_SHA:-$(git rev-parse origin/main)}"
+            # CI runs can finish out of order: never let an older commit's run move release backwards.
+            if [[ -n "$RUN_SHA" ]] && git merge-base --is-ancestor "$sha" origin/release 2>/dev/null; then
+              echo "release already includes $sha"; echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+            existing="$(git tag --points-at "$sha" -l 'v*' | sort -V | tail -1)"
+            if [[ -n "$existing" ]]; then
+              tag="$existing"; new=
+            else
+              base="v$(TZ=America/Chicago date +%Y.%m.%d)"; tag="$base"; n=0
+              while git rev-parse -q --verify "refs/tags/$tag" >/dev/null; do n=$((n+1)); tag="$base.$n"; done
+              new=1
+            fi
+          fi
+          git merge-base --is-ancestor "$sha" origin/main || { echo "::error::$tag is not on main"; exit 1; }
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"; echo "sha=$sha" >> "$GITHUB_OUTPUT"; echo "new=$new" >> "$GITHUB_OUTPUT"
+          echo "Promoting $tag ($sha)"
+      - name: Require green CI for that commit
+        # Only for a hand re-release of main's head (an automatic run is triggered BY green CI; a
+        # rollback tag already passed when first released, and its run may have aged out of 90 days).
+        if: steps.pick.outputs.skip != '1' && github.event_name == 'workflow_dispatch' && inputs.tag == ''
+        env:
+          SHA: ${{ steps.pick.outputs.sha }}
+        run: |
+          id="$(gh run list --workflow ci.yml --commit "$SHA" --event push --limit 1 --json databaseId -q '.[0].databaseId')"
+          [[ -n "$id" ]] || { echo "::error::no CI run on main for $SHA"; exit 1; }
+          gh run watch "$id" --exit-status >/dev/null || { echo "::error::CI did not pass for $SHA"; exit 1; }
+      - name: Tag and publish the version
+        if: steps.pick.outputs.skip != '1' && steps.pick.outputs.new == '1'
+        env:
+          TAG: ${{ steps.pick.outputs.tag }}
+          SHA: ${{ steps.pick.outputs.sha }}
+        run: gh release create "$TAG" --target "$SHA" --title "$TAG" --generate-notes --latest=false
+      - name: Move the release branch
+        if: steps.pick.outputs.skip != '1'
+        # --force: a rollback moves it backwards; auto_update.sh follows it either way.
+        run: git push --force origin "${{ steps.pick.outputs.sha }}:refs/heads/release"
       - name: Build installer zip
+        if: steps.pick.outputs.skip != '1'
         run: |
           mkdir -p dist/pkg
-          cp "Install Worship Deck.command" dist/pkg/
+          git show "${{ steps.pick.outputs.sha }}:Install Worship Deck.command" > "dist/pkg/Install Worship Deck.command"
           chmod +x "dist/pkg/Install Worship Deck.command"
           (cd dist/pkg && zip -X ../Install-Worship-Deck.zip "Install Worship Deck.command")
       - name: Publish installer release
+        if: steps.pick.outputs.skip != '1'
         env:
-          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.pick.outputs.tag }}
         run: |
           gh release view installer >/dev/null 2>&1 || gh release create installer \
             --title "Worship Deck installer" \
             --notes "Download Install-Worship-Deck.zip, unzip, double-click the installer. Always the latest."
           gh release upload installer dist/Install-Worship-Deck.zip --clobber
+          gh release edit installer --latest --notes "Download Install-Worship-Deck.zip, unzip, double-click the installer. Always the latest — currently $TAG."

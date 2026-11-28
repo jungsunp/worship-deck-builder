@@ -55,10 +55,29 @@ buttons; nothing changes until you press one. Without Claude Code the app works 
 ## 4. Updating
 
 Automatic. Every time you open **Worship Deck** it checks for a new version (only versions that
-passed the automated tests are offered) and installs it before starting. If you leave the app
-open for days, quit (⌘Q) and open it again to get the latest. Your `data/` and `.env` are never
-touched. If something looks stale, double-click **`Update Worship Deck.command`** (or run the
-installer again) to force an update and re-check dependencies.
+passed the automated tests are offered) and installs it before starting.
+The version you are running is shown next to the title on the home page (e.g. `v2026.11.29`).
+If you leave the app open for days, quit (⌘Q) and open it again to get the latest. Your `data/`
+and `.env` are never touched.
+
+**Sundays are frozen:** opening the app on a Sunday never updates it, so the service runs on the
+same version you prepared the deck with. If something looks stale (any day, Sunday included),
+double-click **`Update Worship Deck.command`** (or run the installer again) to force an update and
+re-check dependencies.
+
+### Releasing and rolling back (maintainer)
+
+Every merge to `main` that passes CI is released automatically: it is tagged with the day's date
+(`v2026.11.29`, then `.1`, `.2` the same day), gets a GitHub Release with generated notes, and
+becomes what Macs update to. If a release turns out broken, roll back to an earlier tag; every Mac
+moves back to it the next time the app opens (Sunday freeze aside):
+
+```bash
+gh workflow run release.yml -f tag=v2026.11.22
+```
+
+(or Actions → Release → Run workflow). The next merge to `main` releases forward again, so merge the
+fix as usual. To undo a rollback without a new merge, run it with no tag: `gh workflow run release.yml`.
 
 ## 5. Troubleshooting
 

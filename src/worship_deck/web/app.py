@@ -171,9 +171,22 @@ HYMN_DIR = Path("data/runs")
 LABELS_FILE = Path("data/custom_labels.json")
 
 
+def _version() -> str:
+    """The promoted tag this install runs (e.g. v2026.11.29); a dev checkout shows tag-N-gSHA."""
+    try:
+        return subprocess.run(["git", "describe", "--tags", "--always", "--match", "v*"],
+                              cwd=Path(__file__).parents[3], capture_output=True, text=True,
+                              timeout=5, check=False).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+VERSION = _version()  # read once: an update only takes effect on restart anyway
+
+
 @app.get("/health")
 def health() -> dict:
-    return {"status": "ok"}
+    return {"status": "ok", "version": VERSION}
 
 
 # ── First-run setup (#283): ESV key, Keynote template, dependency check ──
