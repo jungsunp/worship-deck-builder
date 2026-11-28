@@ -21,6 +21,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0  # full history, or the push to `release` is rejected as non-fast-forward
       - name: Advance the release branch
         run: git push origin HEAD:refs/heads/release
       - name: Build installer zip

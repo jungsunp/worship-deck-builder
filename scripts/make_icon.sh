@@ -10,5 +10,6 @@ for s in 16 32 128 256 512; do
   sips -z $((s*2)) $((s*2)) "$master" --out "$set/icon_${s}x${s}@2x.png" >/dev/null
 done
 iconutil -c icns "$set" -o WorshipDeck.icns
-cp worship-deck.svg "$root/src/worship_deck/web/static/favicon.svg"
+# the in-app logo/favicon is the artwork without the Dock-icon margin
+sed 's|viewBox="0 0 1024 1024"|viewBox="64 64 896 896"|' worship-deck.svg > "$root/src/worship_deck/web/static/favicon.svg"
 echo "wrote assets/icon/WorshipDeck.icns and static/favicon.svg"
