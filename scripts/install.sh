@@ -41,7 +41,7 @@ if [[ -z "$py" ]]; then echo "No Python 3.11+ found."; else
   [[ -x .venv/bin/python ]] || "$py" -m venv .venv
   .venv/bin/python -m pip install -q --upgrade pip
   .venv/bin/python -m pip install -q -e . && echo "package installed"
-  command -v protoc >/dev/null && bash scripts/gen_proto.sh
+  command -v protoc >/dev/null && bash scripts/gen_proto.sh 2>&1 | grep -v "warning:"
 fi
 
 # 4. .env — created empty-ish once; the ESV key and Keynote template are entered on the app's
