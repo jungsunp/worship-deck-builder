@@ -33,7 +33,16 @@ if [[ "${1:-}" == "--stop" ]]; then
 fi
 
 # Pick up a new release (if any) before starting; a running server keeps the old code until restarted.
-up || bash "$root/scripts/auto_update.sh" || true
+if ! up; then
+  self="$root/scripts/launch.sh"
+  before="$(cksum < "$self")"
+  bash "$root/scripts/auto_update.sh" || true
+  # An update that changed this script must run now, not on the next launch: re-exec the new copy
+  # (once — the guard stops a loop). Otherwise a launcher fix needs two restarts to take effect.
+  if [[ -z "${WD_RELAUNCHED:-}" && "$(cksum < "$self")" != "$before" ]]; then
+    WD_RELAUNCHED=1 exec bash "$self" "$@"
+  fi
+fi
 
 if ! up; then
   uvicorn=".venv/bin/uvicorn"
