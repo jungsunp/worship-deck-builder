@@ -8,6 +8,9 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
+# A Dock-launched app gets only /usr/bin:/bin:/usr/sbin:/sbin — the server shells out to
+# Homebrew's soffice/pdftoppm (봉헌 hymn slides), so put Homebrew on PATH like install.sh does.
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # Load .env so the server has ESV_API_KEY / TEMPLATE_KEY (uvicorn does not read it itself).
 # `source` chokes on unquoted values with spaces, so parse KEY=VALUE lines instead.
