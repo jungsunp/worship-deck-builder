@@ -11,15 +11,19 @@ ProPresenter or Keynote build.
 
 ## How to run
 
-One bundled launcher does everything (load `.env` → validate → print the URL → exec
-uvicorn). From the repo root:
+The repo root's `./serve.sh` is the one launcher (free the port → load `.env` → fail fast on
+an empty `ESV_API_KEY` → exec uvicorn). `.claude/skills/serve/serve.sh` just execs it. From the
+repo root (or a worktree):
 
 ```bash
-.claude/skills/serve/serve.sh                # 127.0.0.1:8787 (local only)
-.claude/skills/serve/serve.sh --reload       # add local-dev auto-reload
+./serve.sh                     # 127.0.0.1:8787 (local only)
+./serve.sh --reload            # add local-dev auto-reload
+PORT=8788 ./serve.sh           # a second server, e.g. from a worktree
 ```
 
-It binds loopback (`127.0.0.1`) only; host/port come from `WEB_HOST`/`WEB_PORT` in `.env`.
+It always binds loopback (`127.0.0.1`). The port is `PORT`, else `WEB_PORT` from `.env`, else
+8787; `WEB_HOST` is ignored. Run from a git worktree, it serves that worktree's `src` against the
+main checkout's `.env` / `.venv` / `data`.
 
 When asked to start the server, run this with `run_in_background: true` (it blocks), then report
 the URLs it printed.
@@ -36,7 +40,7 @@ where:
 
 Editing `.env` while the server is already up changes nothing — you must stop it and start again.
 The launcher exports the whole `.env` (`set -a; source .env; set +a`) **before** exec'ing uvicorn,
-fail-fasts if `ESV_API_KEY` is empty.
+and fails fast if `ESV_API_KEY` is empty.
 
 ## Prerequisites (one-time)
 

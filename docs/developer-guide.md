@@ -126,7 +126,7 @@ you:
 |----------|-------------|
 | `ESV_API_KEY` | Free non-commercial key from [api.esv.org](https://api.esv.org/) — English verse text. |
 | `TEMPLATE_KEY` | *(optional)* The Keynote template deck; defaults to `templates/master.key` (git-ignored, place locally). Keynote fallback only. |
-| `WEB_HOST` / `WEB_PORT` | Web app bind address (defaults `127.0.0.1:8787`). Keep it on loopback. |
+| `WEB_PORT` | Web app port (default `8787`; `PORT=` on the command line wins). `./serve.sh` always binds `127.0.0.1`, so `WEB_HOST` is ignored. |
 | `NTFY_TOPIC` | *(optional)* [ntfy.sh](https://ntfy.sh/) topic for phone push on failure — leave blank to disable. |
 
 No Anthropic/cloud key is needed — worship-song lyrics come from the cross-week song library or
