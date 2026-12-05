@@ -1358,30 +1358,6 @@ def test_build_missing_run_is_404(_runs) -> None:
     assert client.post(f"/runs/{_runs}/build").status_code == 404
 
 
-def test_build_refuses_song_left_without_lyrics(_runs, monkeypatch) -> None:
-    """A gasazip miss the operator never resolved would ship blank lyric slides (#213)."""
-    data = _fake_run()
-    data.worship_songs[1] = {"title": "말씀앞에서", "lines": [], "provenance": {"source": "ocr"}}
-    store.save(_runs, data)
-    monkeypatch.setattr(app_module.pipeline, "run", lambda d, t: pytest.fail("must not build"))
-
-    resp = client.post(f"/runs/{_runs}/build")
-    assert resp.status_code == 400
-    assert "말씀앞에서" in resp.json()["detail"]
-
-
-def test_build_refuses_added_song_left_without_lyrics(_runs, monkeypatch) -> None:
-    """A ＋ 곡 the operator never filled in would ship a title-only slide unit (#231)."""
-    data = _fake_run()
-    data.worship_songs.append({"title": "새 찬양", "lines": [], "provenance": {"source": "added"}})
-    store.save(_runs, data)
-    monkeypatch.setattr(app_module.pipeline, "run", lambda d, t: pytest.fail("must not build"))
-
-    resp = client.post(f"/runs/{_runs}/build")
-    assert resp.status_code == 400
-    assert "새 찬양" in resp.json()["detail"]
-
-
 def test_build_allows_added_song_the_operator_typed_lyrics_into(_runs, monkeypatch) -> None:
     """Provenance stays "added" after typing the lyrics in — the lyrics being there is what matters."""
     data = _fake_run()
@@ -1598,3 +1574,17 @@ def test_open_draft_keynote_and_pro(_runs, monkeypatch, tmp_path) -> None:
         ["open", "-R", f"data/drafts/draft-{_runs}.probundle"],
     ]
     assert client.post(f"/runs/{_runs}/open?target=bad").status_code == 400
+
+
+def test_build_skips_a_song_without_lyrics_and_names_it(_runs, monkeypatch) -> None:
+    """A blank ＋ 곡 / unresolved lookup no longer blocks the build: it's left out and named."""
+    blank = {"title": "", "lines": [], "provenance": {"source": "added"}}
+    store.save(_runs, replace(_fake_run(), worship_songs=[*_fake_run().worship_songs, blank]))
+    monkeypatch.setattr(app_module.pipeline, "run", lambda d, t: f"/tmp/draft-{d}.probundle")
+    monkeypatch.setattr(app_module.subprocess, "run", lambda *a, **kw: None)
+
+    assert client.post(f"/runs/{_runs}/build?target=pro").status_code == 200
+    status = client.get(f"/runs/{_runs}/build/status").json()
+    assert status["status"] == "done"
+    n = len(_fake_run().worship_songs) + 1
+    assert status["skipped_songs"] == [f"찬양 {n}번째 곡 (제목 없음)"]
