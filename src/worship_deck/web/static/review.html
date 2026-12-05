@@ -380,9 +380,28 @@ function setBadge(el, sec) {
   updateSide(sec);
 }
 // Sidebar status (#280): 제안 N pending /prep-week suggestions, ✎ edited, 없음 missing, ✓ done.
+// Pending = still to accept: note-only records have nothing to apply and 선택 (style) edits are
+// optional, so neither holds the flag. Accepting a suggestion is not an ✎ edit.
 function sugCount(key) {
-  const k = {opening: 'worship_songs', announce: 'announcements', sermonsong: 'worship_after_sermon'}[key];
-  return k ? (suggestions[k] || []).length : 0;
+  if (key === 'announce') {
+    const texts = [...document.querySelectorAll('#sec-announce textarea[data-kind="ann"]')].map(t => t.value);
+    return (suggestions.announcements || []).filter(r => r.edits.some((e, k) =>
+      e.kind !== 'style' && !annDone.has(r.item + ':' + k) && annOpen(texts, r.item, e))).length;
+  }
+  const songs = {opening: run.worship_songs, sermonsong: run.worship_after_sermon}[key];
+  return (songs || []).filter((song, i) => {
+    const g = suggestionFor(song, key === 'opening' ? i : 'sermonsong:' + i);
+    return g && (g.continuation_of !== undefined || (g.sections && !sugApplied(song, g)
+      && (song.provenance || {}).accepted !== sugKey(g)));  // accepted, then hand-tweaked
+  }).length;
+}
+// Identifies one suggestion's content, so a later /prep-week re-read counts as pending again.
+const sugKey = g => JSON.stringify([g.song_id, g.arrangement, g.sections.map(c => [c.label, c.lines])]);
+// The song already holds exactly this suggestion's cards and order (survives a save).
+function sugApplied(song, g) {
+  return (song.arrangement || '') === (g.arrangement || '')
+    && JSON.stringify((song.sections || []).map(c => [c.label, c.lines]))
+       === JSON.stringify(g.sections.map(c => [c.label, c.lines]));
 }
 function updateSide(sec) {
   const el = document.querySelector('#side-review [data-key="' + sec.key + '"] .sb');
@@ -681,10 +700,7 @@ function appendSuggestion(sd, song, s) {
     line(`곡 ${g.continuation_of + 1}에 이어지는 악보입니다 — 가사가 없으니 ✕로 삭제하세요`);
   } else if (g.sections) {  // a note-only record (song not on gasazip) has nothing to apply
     const ap = document.createElement('button'); ap.type = 'button'; ap.className = 'suggapply';
-    // 적용됨 while the song still holds exactly this suggestion's cards and order (survives a save).
-    const same = (song.arrangement || '') === (g.arrangement || '')
-      && JSON.stringify((song.sections || []).map(c => [c.label, c.lines]))
-         === JSON.stringify(g.sections.map(c => [c.label, c.lines]));
+    const same = sugApplied(song, g);
     ap.disabled = same;
     ap.textContent = same ? '적용됨' : '적용'; ap.onclick = () => applySuggestion(s, g);
     hd.appendChild(ap);
@@ -710,7 +726,7 @@ function applySuggestion(s, g) {
                        ...(prov.merged_sheets ? {merged_sheets: prov.merged_sheets} : {})};
   }
   song.candidates = [];
-  edited[editKeyOf(s)] = true;
+  song.provenance = {...(song.provenance || {}), accepted: sugKey(g)};  // saved with the run
   render();
   showStatus('Claude 제안 적용됨 — 확인 후 저장하세요');
 }
@@ -1204,15 +1220,24 @@ function annMk(tag, cls, txt) {
   return d;
 }
 
-// Edit `e` of item `n`: in that item while it still holds `old`, else in the one item that does.
-// Returns the editor it changed, or null.
+// The editor index edit `e` of item `n` goes into: that item while it still holds `old`, else the
+// one item that does; -1 if neither.
+function annTarget(texts, n, e) {
+  if ((texts[n - 1] || '').includes(e.old)) return n - 1;
+  const hits = texts.flatMap((t, i) => t.includes(e.old) ? [i] : []);
+  return hits.length === 1 ? hits[0] : -1;
+}
+// `new` contains `old` (an added blank line) and is already in the target item — applying it again
+// after a reload would double it. Other items don't count: "있습니다." + blank line is everywhere.
+function annApplied(texts, n, e) {
+  return e.new.includes(e.old) && (texts[annTarget(texts, n, e)] || '').includes(e.new);
+}
+const annOpen = (texts, n, e) => annTarget(texts, n, e) >= 0 && !annApplied(texts, n, e);
+
+// Put edit `e` of item `n` into its editor. Returns the editor it changed, or null.
 function applyAnnEdit(tas, n, e) {
-  let ta = tas[n - 1];
-  if (!ta || !ta.value.includes(e.old)) {
-    const hits = tas.filter(t => t.value.includes(e.old));
-    if (hits.length !== 1) return null;
-    ta = hits[0];
-  }
+  const ta = tas[annTarget(tas.map(t => t.value), n, e)];
+  if (!ta) return null;
   ta.value = ta.value.replace(e.old, () => e.new);  // a function: "$20" in `new` stays literal
   return ta;
 }
@@ -1254,14 +1279,14 @@ function renderAnnSuggestions(div, items) {
       if (e.why) d.append(annMk('span', 'why', e.why));
       const b = annMk('button', 'suggapply', '적용'); b.type = 'button';
       const x = {e, b, host, sync: () => {
-        const done = annDone.has(key);
-        b.disabled = done || !tas.some(t => t.value.includes(e.old));
+        const texts = tas.map(t => t.value);
+        const done = annDone.has(key) || annApplied(texts, r.item, e);
+        b.disabled = done || !annOpen(texts, r.item, e);
         b.textContent = done ? '적용됨' : b.disabled ? '이미 바뀜' : '적용';
       }, apply: () => {
         const ta = applyAnnEdit(tas, r.item, e);
         if (!ta) { showStatus('이미 바뀐 내용이라 적용할 수 없어요', true); return false; }
         annDone.add(key);
-        markEdited('announce');
         autogrow(ta);
         syncAll();
         return true;
@@ -1279,6 +1304,7 @@ function renderAnnSuggestions(div, items) {
     rows.forEach(x => x.sync());
     all.disabled = !open().length;
     items.forEach(it => it.tab.classList.toggle('hassugg', rows.some(x => x.host === it && !x.b.disabled)));
+    updateSide(SECTIONS.find(s => s.key === 'announce'));  // 제안 N drops as edits are taken
   };
   all.onclick = () => {
     const n = open().filter(x => !x.b.disabled && x.apply()).length;  // an earlier edit may consume a later one's text
