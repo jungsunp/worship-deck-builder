@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     var web: WKWebView!
     var root = ""
     var base = "http://127.0.0.1:8787"
+    var relaunching = false
 
     func applicationDidFinishLaunching(_ n: Notification) {
         root = (Bundle.main.object(forInfoDictionaryKey: "WorshipDeckRoot") as? String) ?? ""
@@ -28,9 +29,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         NSApp.activate(ignoringOtherApps: true)
         web.loadHTMLString("<body style='font:16px -apple-system;color:#888;padding:3em'>Worship Deck 시작 중…</body>", baseURL: nil)
 
+        let exe = Bundle.main.executablePath ?? ""
+        let builtAt = modified(exe)
         DispatchQueue.global().async {
             let out = self.run("\(self.root)/scripts/launch.sh", ["--no-open", "--print-url"])
             DispatchQueue.main.async {
+                // The update inside launch.sh rebuilt this app: reopen as the new build now, so a
+                // launcher fix needs one restart, not two. The server it just started stays up.
+                if let at = builtAt, let now = self.modified(exe), now != at {
+                    self.relaunching = true
+                    let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+                    p.arguments = ["-n", Bundle.main.bundlePath]
+                    if (try? p.run()) != nil { NSApp.terminate(nil); return }
+                    self.relaunching = false
+                }
                 if let url = out.last.flatMap({ URL(string: $0.trimmingCharacters(in: .whitespacesAndNewlines)) }),
                    url.scheme == "http" {
                     self.base = url.absoluteString
@@ -52,7 +64,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { true }
-    func applicationWillTerminate(_ n: Notification) { _ = run("\(root)/scripts/launch.sh", ["--stop"]) }
+    func applicationWillTerminate(_ n: Notification) {
+        if !relaunching { _ = run("\(root)/scripts/launch.sh", ["--stop"]) }
+    }
+    func modified(_ path: String) -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
+    }
     func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows f: Bool) -> Bool {
         window.makeKeyAndOrderFront(nil); return true
     }
@@ -62,13 +79,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
 
     func buildMenu() {
         let main = NSMenu(); NSApp.mainMenu = main
-        func add(_ title: String, _ items: [(String, Selector?, String)]) {
-            let item = NSMenuItem(); main.addItem(item)
+        @discardableResult
+        func add(_ title: String, _ items: [(String, Selector?, String)]) -> NSMenu {
+            let item = NSMenuItem(title: title, action: nil, keyEquivalent: ""); main.addItem(item)
             let m = NSMenu(title: title); item.submenu = m
             for (t, sel, key) in items {
                 if t == "-" { m.addItem(.separator()); continue }
                 m.addItem(NSMenuItem(title: t, action: sel, keyEquivalent: key))
             }
+            return m
         }
         add("Worship Deck", [("Open in Browser", #selector(openInBrowser), ""), ("-", nil, ""),
                              ("Quit Worship Deck", #selector(NSApplication.terminate(_:)), "q")])
@@ -76,7 +95,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
                      ("Cut", #selector(NSText.cut(_:)), "x"), ("Copy", #selector(NSText.copy(_:)), "c"),
                      ("Paste", #selector(NSText.paste(_:)), "v"), ("Select All", #selector(NSText.selectAll(_:)), "a")])
         add("View", [("Reload", #selector(reload), "r")])
-        add("Window", [("Minimize", #selector(NSWindow.miniaturize(_:)), "m"), ("Close", #selector(NSWindow.performClose(_:)), "w")])
+        // Registered as the windows menu so macOS adds its own Move & Resize items (tiling, and any
+        // shortcut the user bound to them in System Settings, e.g. ⌃⌥← / ⌃⌥→).
+        NSApp.windowsMenu = add("Window", [("Minimize", #selector(NSWindow.miniaturize(_:)), "m"),
+                                           ("Zoom", #selector(NSWindow.performZoom(_:)), ""),
+                                           ("Close", #selector(NSWindow.performClose(_:)), "w")])
     }
 
     // target=_blank links (e.g. the PDF preview) open in the default browser.

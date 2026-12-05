@@ -32,8 +32,11 @@ if grep -qE '^(pyproject.toml|src/worship_deck/propresenter/proto/)' <<<"$change
   .venv/bin/python -m pip install -q -e . >> logs/update.log 2>&1 || log "pip failed"
   command -v protoc >/dev/null && bash scripts/gen_proto.sh >> logs/update.log 2>&1
 fi
-# A changed launcher/icon needs the app rebuilt (takes effect on the next launch).
+# A changed launcher/icon needs the app rebuilt — both copies install.sh makes, since either may be
+# the one in the Dock. The running app notices its rebuilt binary and reopens itself (WorshipDeck.swift).
 if grep -qE '^(launcher/|scripts/make_app.sh|assets/icon/)' <<<"$changed"; then
-  bash scripts/make_app.sh "$HOME/Applications" >> logs/update.log 2>&1 || log "app rebuild failed"
+  for d in "$HOME/Applications" "$root"; do
+    bash scripts/make_app.sh "$d" >> logs/update.log 2>&1 || log "app rebuild failed: $d"
+  done
 fi
 exit 0
