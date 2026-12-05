@@ -114,6 +114,10 @@ class ServiceData:
     # Names of parsed/transcribed fields the operator has hand-edited in review; a re-assemble
     # preserves these instead of overwriting them (#105). Set by PUT /runs.
     edited_fields: list[str] = field(default_factory=list)
+    # Per inbox-fed section (worship_songs, choir_song, confession_song, worship_after_sermon): a
+    # hash of the inbox input it was last assembled from. A re-assemble whose input hash differs
+    # rebuilds that section even if it was edited — new sheets/text supersede old edits.
+    input_fingerprints: dict[str, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         # Runs saved before 설교후 찬양 held several songs stored one Song-dict ({} for none).

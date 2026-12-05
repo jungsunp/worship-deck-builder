@@ -1588,3 +1588,116 @@ def test_build_skips_a_song_without_lyrics_and_names_it(_runs, monkeypatch) -> N
     assert status["status"] == "done"
     n = len(_fake_run().worship_songs) + 1
     assert status["skipped_songs"] == [f"찬양 {n}번째 곡 (제목 없음)"]
+
+
+# ── Changed inbox input rebuilds an edited section on re-assemble ─────────────
+
+
+def _edit_first_song(date: str) -> None:
+    run = client.get(f"/runs/{date}").json()
+    run["worship_songs"][0]["lines"] = ["operator edit"]  # marks worship_songs edited
+    client.put(f"/runs/{date}", json=run)
+
+
+def test_reassemble_rebuilds_edited_songs_when_sheets_change(_assemble_env, monkeypatch, tmp_path) -> None:
+    _fake_transcribe(monkeypatch, "song A")
+    date = client.post("/assemble").json()["service_date"]
+    _edit_first_song(date)
+
+    (tmp_path / "sheet-2.png").write_bytes(b"new sheet")  # this week's songs changed
+    _fake_transcribe(monkeypatch, "song B")
+    body = client.post("/assemble").json()
+    assert any(r.startswith("찬양 songs (re-transcribed) — 새 입력") for r in body["refresh"])
+    assert "찬양 songs (edited lyrics/order)" not in body["kept"]
+
+    assert client.post("/assemble?confirm=1").status_code == 200
+    saved = store.load(date)
+    assert [s["title"] for s in saved.worship_songs] == ["song B", "song B"]
+    assert "worship_songs" not in saved.edited_fields
+
+
+def test_reassemble_rebuilds_edited_songs_when_a_sheet_is_replaced(_assemble_env, monkeypatch, tmp_path) -> None:
+    _fake_transcribe(monkeypatch, "song A")
+    date = client.post("/assemble").json()["service_date"]
+    _edit_first_song(date)
+
+    (tmp_path / "sheet-1.png").write_bytes(b"different image, same name")
+    _fake_transcribe(monkeypatch, "song B")
+    assert client.post("/assemble?confirm=1").status_code == 200
+    assert [s["title"] for s in store.load(date).worship_songs] == ["song B"]
+
+
+def test_reassemble_keeps_edited_songs_when_sheets_unchanged(_assemble_env, monkeypatch) -> None:
+    _fake_transcribe(monkeypatch, "song A")
+    date = client.post("/assemble").json()["service_date"]
+    _edit_first_song(date)
+
+    _fake_transcribe(monkeypatch, "song B")
+    body = client.post("/assemble").json()
+    assert "찬양 songs (edited lyrics/order)" in body["kept"]
+    assert client.post("/assemble?confirm=1").status_code == 200
+    assert store.load(date).worship_songs[0]["lines"] == ["operator edit"]
+
+
+def test_reassemble_keeps_edited_songs_when_sheets_removed(_assemble_env, monkeypatch, tmp_path) -> None:
+    _fake_transcribe(monkeypatch, "song A")
+    date = client.post("/assemble").json()["service_date"]
+    _edit_first_song(date)
+
+    (tmp_path / "sheet-1.png").unlink()  # no input is not "new input" — edits stay
+    assert client.post("/assemble?confirm=1").status_code == 200
+    assert store.load(date).worship_songs[0]["lines"] == ["operator edit"]
+
+
+def test_reassemble_reparses_edited_choir_when_text_changes(_assemble_env, monkeypatch, tmp_path) -> None:
+    _fake_transcribe(monkeypatch, "song A")
+    (tmp_path / "choir.txt").write_text("제목\n작곡자 작곡\n가사 한 줄", encoding="utf-8")
+    date = client.post("/assemble").json()["service_date"]
+    run = client.get(f"/runs/{date}").json()
+    run["choir_song"]["lines"] = ["operator edit"]
+    client.put(f"/runs/{date}", json=run)
+
+    (tmp_path / "choir.txt").write_text("새 곡\n작곡자 작곡\n새 가사", encoding="utf-8")
+    assert client.post("/assemble?confirm=1").status_code == 200
+    saved = store.load(date)
+    assert saved.choir_song["lines"] == ["새 가사"]
+    assert "choir_song" not in saved.edited_fields
+
+
+def test_reassemble_legacy_run_without_fingerprints_rebuilds_edited_songs(_assemble_env, monkeypatch) -> None:
+    _fake_transcribe(monkeypatch, "song A")
+    date = client.post("/assemble").json()["service_date"]
+    _edit_first_song(date)
+    legacy = store.load(date)
+    legacy.input_fingerprints = {}  # run saved before fingerprints existed
+    store.save(date, legacy)
+
+    _fake_transcribe(monkeypatch, "song B")
+    assert client.post("/assemble?confirm=1").status_code == 200
+    assert [s["title"] for s in store.load(date).worship_songs] == ["song B"]
+
+
+def test_put_run_cannot_overwrite_input_fingerprints(_assemble_env, monkeypatch) -> None:
+    _fake_transcribe(monkeypatch, "song A")
+    date = client.post("/assemble").json()["service_date"]
+    fps = store.load(date).input_fingerprints
+    assert fps["worship_songs"]
+    run = client.get(f"/runs/{date}").json()
+    run["input_fingerprints"] = {}
+    client.put(f"/runs/{date}", json=run)
+    assert store.load(date).input_fingerprints == fps
+
+
+def test_reassemble_drops_stale_song_suggestions_when_sheets_change(_assemble_env, monkeypatch, tmp_path) -> None:
+    from worship_deck.lyrics import suggest as lyrics_suggest
+
+    _fake_transcribe(monkeypatch, "song A")
+    date = client.post("/assemble").json()["service_date"]
+    lyrics_suggest.save_section(date, "worship_songs", [{"ref": "0"}])
+    lyrics_suggest.save_section(date, "announcements", [{"i": 0}])
+
+    (tmp_path / "sheet-2.png").write_bytes(b"new sheet")
+    assert client.post("/assemble?confirm=1").status_code == 200
+    doc = lyrics_suggest.load_sidecar(date)
+    assert "worship_songs" not in doc
+    assert doc["announcements"] == [{"i": 0}]

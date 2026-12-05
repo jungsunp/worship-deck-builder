@@ -7,6 +7,7 @@ a PDF preview of the draft. This is the human-in-the-loop checkpoint.
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import os
@@ -102,20 +103,23 @@ _REFRESH_LABELS = {
 }
 
 
-def _kept_on_reassemble(existing: ServiceData) -> list[str]:
-    """Labels for the review edits a re-assemble would preserve, for the confirm dialog (#105)."""
+def _kept_on_reassemble(existing: ServiceData, edited: list[str]) -> list[str]:
+    """Labels for the review edits a re-assemble would preserve, for the confirm dialog (#105).
+
+    `edited` is existing.edited_fields minus the sections whose inbox input changed.
+    """
     kept: list[str] = []
     # Unedited choir/confession with no inbox input are carried over as-is (edited ones are
     # covered by _EDIT_LABELS below; with inbox input present they refresh instead).
     if (
         existing.choir_song.get("title")
-        and "choir_song" not in existing.edited_fields
+        and "choir_song" not in edited
         and _choir_text() is None
     ):
         kept.append("성가대 choir lyrics")
     if (
         existing.confession_song.get("title")
-        and "confession_song" not in existing.edited_fields
+        and "confession_song" not in edited
         and _confession_path() is None
         and _confession_pick() is None
         and _confession_text() is None
@@ -123,7 +127,7 @@ def _kept_on_reassemble(existing: ServiceData) -> list[str]:
         kept.append("고백의 찬양 lyrics")
     if (
         existing.worship_after_sermon
-        and "worship_after_sermon" not in existing.edited_fields
+        and "worship_after_sermon" not in edited
         and not _sermon_song_paths()
         and _sermon_song_text() is None
     ):
@@ -134,16 +138,20 @@ def _kept_on_reassemble(existing: ServiceData) -> list[str]:
         kept.append("추가 말씀 구절 (" + ", ".join(existing.sermon_extra_refs) + ")")
     if existing.announcement_photos:
         kept.append(f"교회소식 사진 ({len(existing.announcement_photos)}장)")
-    kept += [_EDIT_LABELS[f] for f in existing.edited_fields if f in _EDIT_LABELS]
+    kept += [_EDIT_LABELS[f] for f in edited if f in _EDIT_LABELS]
     return kept
 
 
-def _refreshed_on_reassemble(existing: ServiceData, hymn_changed: bool) -> list[str]:
+def _refreshed_on_reassemble(
+    existing: ServiceData, hymn_changed: bool, edited: list[str], input_changed: set[str]
+) -> list[str]:
     """Labels for the sections a re-assemble would overwrite from the bulletin (#105).
 
     Bible verses always refresh when their input exists; the editable-parsed fields refresh only
     when the operator has NOT edited them. 봉헌 hymn slides re-download (reselecting every slide)
     only when the hymn number changed — an unchanged hymn keeps the operator's kept subset (#108).
+    `edited` is existing.edited_fields minus `input_changed` — the edited sections whose inbox
+    input changed, which refresh anyway and say that the edits will be replaced.
     """
     refreshed: list[str] = []
     if existing.call_to_worship_ref or existing.sermon_ref:
@@ -151,7 +159,10 @@ def _refreshed_on_reassemble(existing: ServiceData, hymn_changed: bool) -> list[
     if existing.offering_hymn_number and (hymn_changed or not existing.offering_hymn_images):
         refreshed.append("봉헌 hymn slide images")
     for f in _EDITABLE_PARSED:
-        if f in existing.edited_fields:
+        if f in edited:
+            continue
+        if f in input_changed and f in existing.edited_fields:
+            refreshed.append(_REFRESH_LABELS[f] + " — 새 입력 감지, 검토 편집 내용 대체")
             continue
         if f.startswith("offering_hymn_") and not existing.offering_hymn_number:
             continue  # no 봉헌 this week — don't list hymn number/title
@@ -619,6 +630,52 @@ def _choir_text() -> str | None:
     return text if text.strip() else None
 
 
+def _input_fingerprints() -> dict[str, str]:
+    """Hash of each inbox-fed section's current inbox input ("" when it has none).
+
+    Every input a section could use is hashed (not just the one that wins), by name and bytes in
+    the order assemble reads them — so a new, removed, replaced or reordered sheet, or edited
+    text, changes the hash.
+    """
+    def digest(paths: list[Path | None]) -> str:
+        h = hashlib.sha256()
+        present = [p for p in paths if p is not None and p.is_file()]
+        for p in present:
+            h.update(p.name.encode() + b"\0" + p.read_bytes() + b"\0")
+        return h.hexdigest() if present else ""
+
+    return {
+        "worship_songs": digest(list(_sheet_paths())),
+        "choir_song": digest([INBOX_DIR / "choir.txt"]),
+        "confession_song": digest(
+            [_confession_pick_file(), INBOX_DIR / "confession.txt", _confession_path()]
+        ),
+        "worship_after_sermon": digest([INBOX_DIR / "sermonsong.txt", *_sermon_song_paths()]),
+    }
+
+
+def _changed_inputs(existing: ServiceData, fresh: dict[str, str]) -> set[str]:
+    """Sections whose inbox input differs from what the stored run was assembled from.
+
+    A section with no input now is never "changed", so removing a file never wipes edits. A run
+    saved before fingerprints existed has none stored, so any present input counts as changed.
+    """
+    return {f for f, fp in fresh.items() if fp and fp != existing.input_fingerprints.get(f)}
+
+
+def _drop_stale_suggestions(service_date: str, keys: set[str]) -> None:
+    """Remove /prep-week suggestions (#209) for song sections rebuilt from new input — they
+    describe the old sheets and would offer the wrong songs in review."""
+    doc = lyrics_suggest.load_sidecar(service_date)
+    if not doc or not keys & doc.keys():
+        return
+    for k in keys:
+        doc.pop(k, None)
+    lyrics_suggest.sidecar_path(service_date).write_text(
+        json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+
+
 def _assemble_async(service_date: str) -> None:
     """Run the long read-only steps (transcribe + verses) and update the run + status.
 
@@ -789,15 +846,22 @@ def assemble(background_tasks: BackgroundTasks, confirm: bool = False) -> dict:
     # re-fetched fresh (below and in _refreshed). (data.offering_hymn_number is the fresh parse
     # here, pre-merge.)
     hymn_changed = existing is not None and data.offering_hymn_number != existing.offering_hymn_number
+    # New/changed inbox input (sheets, typed lyrics, a library pick) for a section supersedes the
+    # operator's edits of it: that section drops out of the edited set and is rebuilt.
+    fingerprints = _input_fingerprints()
+    input_changed = _changed_inputs(existing, fingerprints) if existing is not None else set()
+    edited = [f for f in existing.edited_fields if f not in input_changed] if existing else []
     if existing is not None and not confirm:
         return {
             "service_date": service_date,
             "needs_confirm": True,
-            "kept": _kept_on_reassemble(existing),
-            "refresh": _refreshed_on_reassemble(existing, hymn_changed),
+            "kept": _kept_on_reassemble(existing, edited),
+            "refresh": _refreshed_on_reassemble(existing, hymn_changed, edited, input_changed),
         }
+    data.input_fingerprints = fingerprints
     if existing is not None:
-        data.edited_fields = list(existing.edited_fields)
+        _drop_stale_suggestions(service_date, input_changed)
+        data.edited_fields = edited
         # Carry over choir/confession as the baseline; _assemble_async refreshes them from the
         # inbox only when unedited and the inbox input exists.
         data.choir_song = existing.choir_song
@@ -811,7 +875,7 @@ def assemble(background_tasks: BackgroundTasks, confirm: bool = False) -> dict:
         # it non-empty makes _assemble_async skip the re-fetch that would reselect all slides.
         if not hymn_changed:
             data.offering_hymn_images = existing.offering_hymn_images
-        for f in existing.edited_fields:  # preserve operator-edited parsed fields
+        for f in edited:  # preserve operator-edited parsed fields
             setattr(data, f, getattr(existing, f))
 
     store.save(service_date, data)
@@ -913,6 +977,7 @@ def put_run(service_date: str, body: dict = Body(...)) -> dict:
     # The photo list is owned by the /photos endpoints (files live on disk beside it); a page
     # holding a stale copy must not resurrect deleted photos. Only the placement is editable here.
     data.announcement_photos = existing.announcement_photos if existing else []
+    data.input_fingerprints = existing.input_fingerprints if existing else {}  # set by assemble
     data.announcement_photos_after = max(0, int(data.announcement_photos_after or 0))
     # The single-song sections seed an empty V1 card in review; an untouched section must read as
     # "no content" (title-less, no lyrics) so it isn't built and isn't flagged as an edit (#105).
