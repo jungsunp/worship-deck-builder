@@ -1,7 +1,7 @@
 # Preparer's guide — install and weekly routine
 
 For whoever prepares the Sunday worship deck. You do not need to know Python or the terminal.
-(The Sunday ProPresenter operator has a separate guide, #182.)
+(A separate guide for the Sunday ProPresenter operator is planned, #182.)
 
 ## 1. Install (once)
 
@@ -92,7 +92,7 @@ copy outside the app's `data/drafts` folder.
 | You see | Do this |
 |---|---|
 | Bible lookup fails / 설정 says the key is missing | Open **설정** (⚙ on the home page), paste a key from api.esv.org, press 테스트 then 저장. No restart needed. |
-| `MISSING LibreOffice` / `poppler` / `protobuf` | Run the installer again (needs internet), or `brew install --cask libreoffice` / `brew install poppler protobuf`. |
+| `MISSING LibreOffice` / `poppler` / `protobuf` | Quit and reopen the app — it installs missing tools on start (needs internet; it shows a notice while it works). Still missing: run the installer again, or `brew install --cask libreoffice` / `brew install poppler protobuf`. |
 | Keynote build says there is no template | Open **설정** and choose the `.key` file with 템플릿 선택…. |
 | "Apple could not verify … is free of malware" when opening the installer | See step 2 of Install: System Settings → Privacy & Security → **Open Anyway**. |
 | Opening the app does nothing / "not installed" | Run the installer again; check `logs/server.log`. |
