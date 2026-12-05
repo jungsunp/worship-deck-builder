@@ -5,9 +5,12 @@ description: Read this week's band lead sheets (찬양 medley and any 설교후 
 
 # /prep-week <date> — sheet marks → review suggestions (#209)
 
-Run **after assemble, before review**, from the repo root (the main checkout, where `data/`
-lives). `<date>` is the run date (`YYYY-MM-DD`, e.g. `2026-11-15`); with no date, use the
-newest `data/runs/*.json`.
+Run **after assemble, before review**, from the app's **install folder** (`~/WorshipDeck` by
+default) — the app the operator uses reads and writes its `data/` there. If this session is open
+somewhere else (a dev checkout or worktree), start every command with `cd ~/WorshipDeck &&` and
+read the sheets from that folder's `data/inbox/`; a checkout's own `data/` is stale.
+`<date>` is the run date (`YYYY-MM-DD`, e.g. `2026-11-15`); with no date, use the newest
+`data/runs/YYYY-MM-DD.json`.
 
 You read the sheets; `worship_deck.lyrics.suggest` does everything deterministic. **Lyric
 text always comes from gasazip — never type lyrics from the image.** The only text you write
@@ -60,6 +63,11 @@ For each sheet, note:
   $PY search <date> <ref> "<title>"     # ref: 0, 1, … for 찬양; s0, s1, … for 설교후 찬양
   ```
 
+`search` shows only the top 5 results, and a matching title is not a matching song: check the
+lyrics with `lines`. If no candidate agrees with the sheet (common for 설교후 찬양), the song is
+**not found**: give it a note-only entry (step 4). Never leave it out, and never pick a
+same-titled different song.
+
 Then print the numbered canonical lines (`──` marks a blank stanza break):
 
 ```bash
@@ -108,10 +116,14 @@ Leave `worship_after_sermon` out (or `[]`) when the run has no 설교후 찬양.
 typed rather than uploaded (no `sermonsong-*` sheet, no badge source) has no sheet to read: skip it.
 
 Rules:
-- **One entry per run song (`ref`).** If a continuation page or intro strip became its own
-  song in the run, give it `{"ref": i, "continuation_of": j, "note": …}`; review tells the
-  operator to delete it. Already-merged pages (`merged_sheets` > 1) need nothing extra: list
-  both sheets and join the pages' play orders in sequence.
+- **One entry per run song (`ref`)**, 찬양 and 설교후 찬양 alike. A song that was not found gets
+  a note-only entry (no `song_id`, no `sections`), so review still shows a "Claude 제안" block
+  saying why there is nothing to apply:
+  `{"ref": 0, "sheets": ["sermonsong-1"], "marks": "…", "note": "gasazip에 없는 곡 — 가사를 직접 입력하세요"}`.
+  If a continuation page or intro strip became its own song in the run, give it
+  `{"ref": i, "continuation_of": j, "note": …}`; review tells the operator to delete it.
+  Already-merged pages (`merged_sheets` > 1) need nothing extra: list both sheets and join the
+  pages' play orders in sequence.
 - **`title`**: the song's title as printed at the top of the sheet (without a "FIA -" style
   arranger prefix or "찬 490장" subtitle). Always give it for a `song_id` entry: the run's
   title is OCR's guess, and review keeps it unless the suggestion carries a real one.
@@ -211,8 +223,9 @@ Re-running replaces only the 교회소식 suggestions; the lyric ones stay.
 
 ## 7. Hand off
 
-Tell the operator, per song (찬양, then 설교후 찬양): the suggested song (and whether it differs from assemble's pick),
-the play order, and anything uncertain. For 교회소식, one line per item: what would change and
+Tell the operator, per song (찬양, then 설교후 찬양, including any with no suggestion): the
+suggested song (and whether it differs from assemble's pick), the play order, and anything
+uncertain. For 교회소식, one line per item: what would change and
 why. Then: open review, tap **적용** on each "Claude 제안" block, check, and **저장**. In
 교회소식, **모두 적용** takes every edit except the 선택 (style) ones, which each need their own
 **적용**. Nothing is applied until they do. The weekly pipeline does not depend on this skill:
