@@ -13,6 +13,8 @@ log() { mkdir -p logs; echo "$(date '+%F %T') $*" >> logs/update.log; }
 [[ "${1:-}" == "--now" || "$(date +%u)" != 7 ]] || { log "skip: Sunday freeze"; exit 0; }
 [[ "$(git rev-parse --abbrev-ref HEAD 2>/dev/null)" == "release" ]] || exit 0
 [[ -z "$(git status --porcelain --untracked-files=no 2>/dev/null)" ]] || { log "skip: local changes"; exit 0; }
+# Install any missing system tool on every start (retries a failed one), using the updated list.
+trap '[[ -f scripts/ensure_deps.sh ]] && mkdir -p logs && bash scripts/ensure_deps.sh --app </dev/null >> logs/update.log 2>&1' EXIT
 timeout_cmd() { perl -e 'alarm shift; exec @ARGV' "$@"; }
 timeout_cmd 15 git fetch --quiet --tags origin +refs/heads/release:refs/remotes/origin/release 2>/dev/null || { log "skip: offline"; exit 0; }
 
