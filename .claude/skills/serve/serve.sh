@@ -12,9 +12,8 @@ set -euo pipefail
 # repo root, regardless of where this is invoked from (.claude/skills/serve/ -> root)
 cd "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../../.."
 
-# 1. Load .env (all vars). `set -a` exports everything sourced; safe here since this
-#    .env has no unquoted-space values (the INBOX_DIR caveat in CLAUDE.md is about a
-#    var that does not live in .env).
+# 1. Load .env (all vars). `set -a` exports everything sourced; safe as long as .env has
+#    no unquoted values containing spaces.
 if [[ -f .env ]]; then
   set -a; source .env; set +a
 else

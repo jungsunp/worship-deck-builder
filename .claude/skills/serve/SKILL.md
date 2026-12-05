@@ -5,9 +5,9 @@ description: Start the worship-deck review/build web app (FastAPI/uvicorn) with 
 
 # Start the web app
 
-The review/build app is a long-running FastAPI server (inline-HTML pages + JSON endpoints).
+The review/build app is a long-running FastAPI server (static HTML pages + JSON endpoints).
 The operator hits it in a browser to review the week's auto-detected content and trigger the
-Keynote build.
+ProPresenter or Keynote build.
 
 ## How to run
 
@@ -46,5 +46,5 @@ fail-fasts if `ESV_API_KEY` is empty.
 
 ## After starting
 
-Tell the user the local + LAN URLs the script printed, and that editing `.env` later requires a
+Tell the user the URL the script printed, and that editing `.env` later requires a
 restart (re-run this skill) to take effect.
