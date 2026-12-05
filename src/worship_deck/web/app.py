@@ -1215,18 +1215,6 @@ def draft_pdf(service_date: str) -> FileResponse:
 # ── Build (Generate) ─────────────────────────────────────────────────────────
 
 
-def _songs_missing_lyrics(data: ServiceData) -> list[str]:
-    """Names of unresolved songs left with no lyric lines (a lookup miss, or a ＋ 곡 left blank)."""
-    songs = [*data.worship_songs, data.confession_song, *data.worship_after_sermon]
-    return [
-        s.get("title") or "(제목 없음)"
-        for s in songs
-        if s and s.get("provenance", {}).get("source") in ("ocr", "added") and not any(
-            ln.strip() for ln in s.get("lines", [])
-        )
-    ]
-
-
 def _build_async(service_date: str, target: str) -> None:
     """Build the draft from the reviewed run with the chosen builder, then open it on the Mac.
 
@@ -1241,6 +1229,7 @@ def _build_async(service_date: str, target: str) -> None:
     logger = obs.configure_logging()
     t0 = time.monotonic()
     try:
+        skipped = pipeline.songs_missing_lyrics(store.load(service_date))
         path = pipeline.run(service_date, target)
         # Export the PDF preview from the still-open draft (#23). Best-effort: the build already
         # succeeded, so a failed export shouldn't flip the status to error — just no preview link.
@@ -1264,7 +1253,7 @@ def _build_async(service_date: str, target: str) -> None:
         total = round(time.monotonic() - t0, 1)
         _BUILD_STATUS[service_date] = {
             "status": "done", "target": target, "path": path, "pdf": pdf_url,
-            "announce_shrunk": shrunk, "error": None, "seconds": total,
+            "announce_shrunk": shrunk, "skipped_songs": skipped, "error": None, "seconds": total,
         }
         logger.info("Built %s draft for %s at %s in %.1fs", target, service_date, path, total)
     except Exception as e:  # surface to the page, don't crash the worker
@@ -1288,12 +1277,8 @@ def build_run(service_date: str, background_tasks: BackgroundTasks, target: str 
         raise HTTPException(status_code=400, detail="service_date must be YYYY-MM-DD")
     if not store.exists(service_date):
         raise HTTPException(status_code=404, detail="no run for that date")
-    # A gasazip miss leaves a song with a title but no lyrics for the operator to resolve in
-    # review (#213); a ＋ 곡 the operator never filled in is the same hole (#231). Building
-    # either would silently ship blank lyric slides, so refuse by name.
-    empty = _songs_missing_lyrics(store.load(service_date))
-    if empty:
-        raise HTTPException(status_code=400, detail=f"가사가 비어 있는 곡: {', '.join(empty)}")
+    # Songs still without lyrics (a gasazip miss, #213; a blank ＋ 곡, #231) don't block the
+    # build: pipeline.run leaves them out and the finished status names them.
     _BUILD_STATUS[service_date] = {"status": "running", "target": target, "path": None, "error": None}
     background_tasks.add_task(_build_async, service_date, target)
     return {"service_date": service_date, "status_url": f"/runs/{service_date}/build/status"}

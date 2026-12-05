@@ -94,3 +94,21 @@ def test_run_pro_writes_a_probundle_and_records_its_own_phase(tmp_path, monkeypa
     assert rec["phase"] == "build_pro"  # its own trend: ~2s here vs ~90s for Keynote
     assert rec["ok"] is True
     assert rec["steps"]["serialize"] >= 0
+
+
+def test_has_lyrics_ignores_blank_lines() -> None:
+    from worship_deck.pipeline import has_lyrics
+
+    assert not has_lyrics({"title": "x", "lines": ["", "  "]})
+    assert has_lyrics({"lines": ["", "주님을 찬양합니다"]})
+
+
+def test_songs_missing_lyrics_names_where_each_one_sits() -> None:
+    from worship_deck.parse import ServiceData
+    from worship_deck.pipeline import songs_missing_lyrics
+
+    data = ServiceData(
+        worship_songs=[{"title": "a", "lines": ["x"]}, {"title": "말씀앞에서", "lines": []}],
+        worship_after_sermon=[{"title": "", "lines": [""]}],
+    )
+    assert songs_missing_lyrics(data) == ["찬양 2번째 곡 (말씀앞에서)", "설교후 찬양 1번째 곡 (제목 없음)"]
