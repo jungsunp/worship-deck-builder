@@ -25,4 +25,5 @@
   back. Installs follow `release`, so nothing reaches users until CI is green.
 - **Auto-update limits:** it runs when the app opens (no background polling); an install with
   local edits to tracked files is skipped; a dependency like a new Homebrew package needs a
-  re-run of the installer (the update script only handles Python deps and protobuf).
+  re-run of the installer only if Homebrew itself is missing (`ensure_deps.sh` installs missing
+  Homebrew tools on every app start, #297).
