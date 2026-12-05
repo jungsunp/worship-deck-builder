@@ -62,3 +62,15 @@ def test_other_branches_are_not_updated(pair):
     publish(origin)
     update(clone)
     assert (clone / "f.txt").read_text() == "1"
+
+
+def test_ensure_deps_runs_on_every_start_with_the_updated_list(pair):
+    origin, clone = pair
+    stub = origin / "scripts" / "ensure_deps.sh"
+    stub.write_text('echo "$1 $(cat f.txt)" >> deps.ran\n')
+    git(origin, "add", "-A"); git(origin, "commit", "-qm", "deps")
+    update(clone)  # fetches the stub itself, then runs it
+    publish(origin)
+    update(clone)
+    update(clone)  # no new release: still checked (retries a failed install)
+    assert (clone / "deps.ran").read_text().splitlines() == ["--app 1", "--app 2", "--app 2"]

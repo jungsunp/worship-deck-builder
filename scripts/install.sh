@@ -24,11 +24,7 @@ if ! command -v brew >/dev/null; then
   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)" || true
   export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 fi
-if command -v brew >/dev/null; then
-  command -v soffice   >/dev/null || [[ -d /Applications/LibreOffice.app ]] || brew install --cask libreoffice
-  command -v pdftoppm  >/dev/null || brew install poppler
-  command -v protoc    >/dev/null || brew install protobuf
-fi
+bash scripts/ensure_deps.sh
 
 # 3. Python env + package
 say "Python environment"
