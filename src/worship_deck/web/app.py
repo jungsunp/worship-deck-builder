@@ -298,7 +298,7 @@ def setup_template_upload(file: UploadFile = File(...)) -> dict:
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(STATIC_DIR / "index.html")
+    return FileResponse(STATIC_DIR / "index.html", headers={"Cache-Control": "no-store"})
 
 
 # Each required source has a dedicated upload slot (#109); slot identity is the reserved
@@ -842,12 +842,12 @@ def review(service_date: str) -> FileResponse:
 
 @app.get("/history")
 def history() -> FileResponse:
-    return FileResponse(STATIC_DIR / "runs.html")
+    return FileResponse(STATIC_DIR / "runs.html", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/perf")
 def perf_page() -> FileResponse:
-    return FileResponse(STATIC_DIR / "perf.html")
+    return FileResponse(STATIC_DIR / "perf.html", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/perf")

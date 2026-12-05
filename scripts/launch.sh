@@ -32,14 +32,20 @@ if [[ "${1:-}" == "--stop" ]]; then
   exit 0
 fi
 
-# Pick up a new release (if any) before starting; a running server keeps the old code until restarted.
-if ! up; then
+# Pick up a new release (if any) before starting — even when a server is already up (left over
+# from a crash or force-quit): that one runs old code, so it is restarted if the update moved HEAD.
+if [[ -z "${WD_RELAUNCHED:-}" ]]; then
   self="$root/scripts/launch.sh"
   before="$(cksum < "$self")"
+  head_before="$(git rev-parse HEAD 2>/dev/null || true)"
   bash "$root/scripts/auto_update.sh" || true
+  if [[ "$(git rev-parse HEAD 2>/dev/null || true)" != "$head_before" ]] && up; then
+    lsof -ti:"$port" -sTCP:LISTEN | xargs kill 2>/dev/null || true
+    for _ in $(seq 1 20); do up || break; sleep 0.25; done
+  fi
   # An update that changed this script must run now, not on the next launch: re-exec the new copy
   # (once — the guard stops a loop). Otherwise a launcher fix needs two restarts to take effect.
-  if [[ -z "${WD_RELAUNCHED:-}" && "$(cksum < "$self")" != "$before" ]]; then
+  if [[ "$(cksum < "$self")" != "$before" ]]; then
     WD_RELAUNCHED=1 exec bash "$self" "$@"
   fi
 fi

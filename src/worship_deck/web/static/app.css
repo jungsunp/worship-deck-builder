@@ -79,7 +79,7 @@ button { font: inherit; }
 .toolbar h1 { margin: 0; font-size: 1.05rem; white-space: nowrap; }
 .toolbar .spacer { flex: 1; min-width: 0; }
 .toolbar .stepper { flex: 1; margin: 0; min-width: 0; }
-.tbbtns { display: flex; gap: var(--space-2); flex: none; align-items: center; }
+.tbbtns { display: flex; gap: var(--space-2); flex: none; align-items: center; margin-left: auto; }
 .layout { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); align-items: start;
           min-height: calc(100vh - var(--toolbar-h)); }
 #side { position: sticky; top: var(--toolbar-h); height: calc(100vh - var(--toolbar-h));
@@ -98,7 +98,7 @@ button { font: inherit; }
 .sideitem.sel .icon { color: var(--blue); }
 .sideitem .sb { flex: none; font-size: 0.78rem; color: var(--gray-600); display: inline-flex; align-items: center; gap: 2px; }
 .sideitem .sb.ok { color: var(--green); } .sideitem .sb.edit { color: var(--blue); }
-.sideitem .sb.warn { color: var(--amber); } .sideitem .sb.sug { color: var(--purple); font-weight: 600; }
+.sideitem .sb.warn { color: var(--amber); } .sideitem .sb.bad { color: var(--red); font-weight: 600; } .sideitem .sb.sug { color: var(--purple); font-weight: 600; }
 main { padding: var(--space-4) var(--space-6) var(--space-6); max-width: 980px; min-width: 0; }
 
 /* ── Buttons: one set everywhere ── */
@@ -134,6 +134,7 @@ main { padding: var(--space-4) var(--space-6) var(--space-6); max-width: 980px; 
 .badge.ok { color: var(--green); font-weight: 700; }
 .badge.edit { color: var(--blue); font-weight: 700; }
 .badge.warn { color: var(--amber); font-weight: 700; }
+.badge.bad { color: var(--red); font-weight: 700; }
 .badge.err { color: var(--red); font-weight: 700; }
 .badge.none { color: var(--gray-500); }
 .stepper .dot { width: 9px; height: 9px; border-radius: 50%; border: 2px solid currentColor; box-sizing: border-box; flex: none; }

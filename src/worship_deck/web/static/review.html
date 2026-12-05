@@ -272,9 +272,17 @@ const isSermon = row => pk(row) === '말씀';
 
 // Section cards (#133): chip label, default-expanded (editors the operator likely needs),
 // and the "no content" predicate behind the ⚠ badge. Missing sections always start expanded.
+// A song whose gasazip lookup missed (가사 미확인) or that was added by hand (＋ 곡) and still has
+// no lyrics: its section must not show ✓ until a candidate is picked or lyrics are typed.
+function lyricsUnresolved(song) {
+  return ['ocr', 'added'].includes((song.provenance || {}).source)
+    && !(song.lines || []).some(l => l.trim())
+    && !(song.sections || []).some(sc => (sc.lines || []).some(l => l.trim()));
+}
 const SECTIONS = [
   {key: 'opening', chip: '찬양', match: isOpening, render: renderMedley, open: true,
-   missing: () => !(run.worship_songs || []).length},
+   missing: () => !(run.worship_songs || []).length,
+   unresolved: () => (run.worship_songs || []).some(lyricsUnresolved)},
   {key: 'ctw', chip: '부름', match: isCtw, open: false,
    render: d => renderPassage(d, run.call_to_worship_passage),
    missing: () => !(run.call_to_worship_passage || []).length},
@@ -283,7 +291,10 @@ const SECTIONS = [
   {key: 'choir', chip: '성가대', match: isChoir, render: renderChoir, open: false,
    missing: () => !(run.choir_song && run.choir_song.title)},
   {key: 'hymn', chip: '봉헌', match: isHymn, render: renderHymn, open: true,
-   missing: () => !run.offering_hymn_number && !(run.offering_hymn_images || []).length},
+   missing: () => !run.offering_hymn_number && !(run.offering_hymn_images || []).length,
+   // Assemble keeps every page; the operator always narrows it to the 2–3 verses sung.
+   unresolved: () => hymnAll.length > 0 && (run.offering_hymn_images || []).length >= hymnAll.length,
+   unresolvedLabel: '절 선택'},
   {key: 'announce', chip: '소식', match: isAnnounce, render: renderAnnounce, open: false,
    missing: () => !(run.announcements || []).length},
   {key: 'sermon', chip: '말씀', match: isSermon, render: renderSermon, open: false,
@@ -291,7 +302,8 @@ const SECTIONS = [
   // 설교후 찬양 isn't a bulletin worship-order row — match() never fires; render() injects it
   // manually right after the 말씀 card (its slides land after the sermon in the deck).
   {key: 'sermonsong', chip: '설교후', match: () => false, render: renderSermonSong, open: false,
-   missing: () => !(run.worship_after_sermon || []).some(s => s.title)},
+   missing: () => !(run.worship_after_sermon || []).some(s => s.title),
+   unresolved: () => (run.worship_after_sermon || []).some(lyricsUnresolved)},
 ];
 const SERMONSONG_SEC = SECTIONS.find(s => s.key === 'sermonsong');
 const edited = {};     // key → operator touched the section this visit (✎ badge)
@@ -361,7 +373,8 @@ function sectionCard(sec, row) {
 }
 
 function setBadge(el, sec) {
-  if (edited[sec.key]) { el.className = 'badge edit'; el.replaceChildren(icon('edit')); }
+  if (sec.unresolved && sec.unresolved()) { el.className = 'badge bad'; el.replaceChildren(icon('warn')); }
+  else if (edited[sec.key]) { el.className = 'badge edit'; el.replaceChildren(icon('edit')); }
   else if (sec.missing()) { el.className = 'badge warn'; el.replaceChildren(icon('warn')); }
   else { el.className = 'badge ok'; el.replaceChildren(icon('check')); }
   updateSide(sec);
@@ -375,10 +388,15 @@ function updateSide(sec) {
   const el = document.querySelector('#side-review [data-key="' + sec.key + '"] .sb');
   if (!el) return;
   const n = sugCount(sec.key);
-  if (edited[sec.key]) { el.className = 'sb edit'; el.replaceChildren(icon('edit')); }
+  if (sec.unresolved && sec.unresolved()) { el.className = 'sb bad'; el.textContent = sec.unresolvedLabel || '가사 미확인'; }
+  else if (edited[sec.key]) { el.className = 'sb edit'; el.replaceChildren(icon('edit')); }
   else if (sec.missing()) { el.className = 'sb warn'; el.textContent = '없음'; }
   else if (n) { el.className = 'sb sug'; el.textContent = '제안 ' + n; }
   else { el.className = 'sb ok'; el.replaceChildren(icon('check')); }
+}
+function refreshBadge(key) {
+  const el = document.querySelector('#sec-' + key + ' .sechead .badge');
+  if (el) setBadge(el, SECTIONS.find(s => s.key === key));
 }
 function markEdited(key) {
   if (edited[key]) return;
@@ -1128,6 +1146,7 @@ function renderHymnGrid() {
   }
   const c = document.getElementById('hymncount');
   if (c) c.textContent = '선택 ' + (run.offering_hymn_images || []).length + ' / ' + hymnAll.length + ' 슬라이드';
+  refreshBadge('hymn');
 }
 
 function toggleHymn(path) {
@@ -1533,6 +1552,11 @@ let _buildTimer;
 const BUILD_APP = {keynote: 'Keynote', pro: 'ProPresenter'};
 async function generate(target) {
   const btns = [document.getElementById('generate'), document.getElementById('generatePro')];
+  // Sections still waiting on a choice (unpicked lyrics, hymn verses not narrowed) — ask first.
+  const open = SECTIONS.filter(s => s.unresolved && s.unresolved() && document.getElementById('sec-' + s.key));
+  if (open.length && !confirm('아직 확인하지 않은 항목이 있습니다:\n\n'
+      + open.map(s => '• ' + s.chip + ' — ' + (s.unresolvedLabel || '가사 미확인')).join('\n')
+      + '\n\n그래도 덱을 만들까요?')) { select(open[0].key); return; }
   // Persist edits first — the build reads the saved run store, not the page.
   if (!(await save())) return;
   btns.forEach(b => b.disabled = true);  // one build at a time: the status is keyed by date only
