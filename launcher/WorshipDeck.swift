@@ -23,8 +23,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
                           backing: .buffered, defer: false)
         window.title = "Worship Deck"
         window.contentView = web
+        // A floor so tiling (⌃⌥← twice) can't shrink it to a 2-pt sliver that then gets saved and
+        // restored on every launch; a saved frame that is too small or off every screen is dropped.
+        window.minSize = NSSize(width: 800, height: 500)
         window.setFrameAutosaveName("WorshipDeckMain")
-        if !window.setFrameUsingName("WorshipDeckMain") { window.center() }
+        let restored = window.setFrameUsingName("WorshipDeckMain")
+        let f = window.frame
+        if !restored || f.width < window.minSize.width || f.height < window.minSize.height
+            || !NSScreen.screens.contains(where: { $0.visibleFrame.intersects(f) }) {
+            window.setContentSize(NSSize(width: 1280, height: 820)); window.center()
+        }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         web.loadHTMLString("<body style='font:16px -apple-system;color:#888;padding:3em'>Worship Deck 시작 중…</body>", baseURL: nil)
