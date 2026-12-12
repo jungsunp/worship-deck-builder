@@ -491,8 +491,8 @@ cue as the break between its two forms (#244).
   **A face is a church-mini deployment step, not just a constant.** ProPresenter substitutes
   silently for a font it cannot find, so NanumSquare Round has to be installed on the mini
   before a deck set in it renders there — a missing face shows up as a style bug rather than an
-  error. Done on mini #1 on 2026-09-09 (#191); the steps and a one-line check are in the README's
-  "Presentation machine (ProPresenter)".
+  error. Done on mini #1 on 2026-09-09 (#191); the steps and a one-line check are in
+  [`church-mac-setup.md`](church-mac-setup.md).
 - **The two placements no longer share a scale.** The operator restyled the top plate again in the
   first NanumSquare Round week deck — bigger type, bigger box, more tracking — and scoped it to the
   upper-left label. Which is the right instinct: the bottom plate already runs a third of the

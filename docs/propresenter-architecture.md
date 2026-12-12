@@ -6,8 +6,8 @@ was made — and every alternative that was built and rejected — lives in the 
 [`propresenter-generator-design.md`](propresenter-generator-design.md). Read this first; go there
 when you need the reasoning.
 
-For the whole service — both build targets, phone to projector — see the README's
-[Architecture](../README.md#architecture).
+For the whole service — both build targets, upload to projector — see the developer guide's
+[Architecture](developer-guide.md#architecture).
 
 ## Proto vs. protobuf — the one-screen version
 
@@ -271,7 +271,7 @@ How to read it:
 - **`build.PP_VERSION` = (21, 4)** stamps `application_info`. That is a truthful record of the
   schema the file was written with, and 18.4 restamps it on open.
 - **The church mini needs three things, all one-time:**
-  1. **NanumSquare Round installed** (README → "Presentation machine").
+  1. **NanumSquare Round installed** ([`church-mac-setup.md`](church-mac-setup.md)).
   2. **The Glossa translation Prop** — machine-local, never in the deck (#177).
   3. **ProPresenter's global transition set to Cut** — generated decks carry none (#174).
 

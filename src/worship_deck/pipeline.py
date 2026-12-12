@@ -7,10 +7,9 @@ tested independently. Human review happens in the web app between `assemble` and
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 
-from . import obs, store
+from . import obs, settings, store
 from .keynote import build as keynote_build
 
 DRAFTS_DIR = Path("data/drafts")
@@ -19,6 +18,25 @@ DRAFTS_DIR = Path("data/drafts")
 def fit_path(draft: str) -> Path:
     """The Keynote draft's sidecar listing the 교회소식 items auto-fit shrank (keynote build())."""
     return Path(draft).with_suffix(".fit.json")
+
+
+def has_lyrics(song: dict) -> bool:
+    """Whether a Song-as-dict has at least one non-blank lyric line."""
+    return any(ln.strip() for ln in song.get("lines", []))
+
+
+def songs_missing_lyrics(data) -> list[str]:
+    """Where each lyric-less 찬양 / 설교후 찬양 song sits, e.g. "찬양 4번째 곡 (제목 없음)".
+
+    `run` leaves these out of the deck; the review page lists them after the build so a blank
+    ＋ 곡 or an unresolved gasazip miss is easy to find.
+    """
+    out = []
+    for label, songs in (("찬양", data.worship_songs), ("설교후 찬양", data.worship_after_sermon)):
+        for i, s in enumerate(songs, 1):
+            if not has_lyrics(s):
+                out.append(f"{label} {i}번째 곡 ({s.get('title') or '제목 없음'})")
+    return out
 
 
 def run(service_date: str, target: str = "keynote") -> str:
@@ -47,6 +65,11 @@ def run(service_date: str, target: str = "keynote") -> str:
     with obs.run_record(service_date, phase="build" if target == "keynote" else "build_pro") as timer:
         logger.info("Starting %s deck build for %s", target, service_date)
         data = store.load(service_date)
+        # A song with no lyric lines (a gasazip miss never resolved, a ＋ 곡 left blank) would
+        # only build blank slides — leave it out rather than refuse the build. The web app
+        # names the skipped songs (`songs_missing_lyrics`) next to the finished build.
+        data.worship_songs = [s for s in data.worship_songs if has_lyrics(s)]
+        data.worship_after_sermon = [s for s in data.worship_after_sermon if has_lyrics(s)]
         DRAFTS_DIR.mkdir(parents=True, exist_ok=True)
         # Absolute path: Keynote's `save ... in (POSIX file ...)` throws -609 on a relative path.
         out = str((DRAFTS_DIR / f"draft-{service_date}").resolve())
@@ -68,10 +91,10 @@ def run(service_date: str, target: str = "keynote") -> str:
             Path(pro).unlink()
             return str(packed)
 
-        template = os.environ.get("TEMPLATE_KEY")
-        if not template:
-            raise RuntimeError("TEMPLATE_KEY is not set — point it at the master .key template.")
-        path, build_steps, shrunk = keynote_build.build(data, template, f"{out}.key")
+        tpl = settings.template_path()
+        if tpl is None:
+            raise RuntimeError("Keynote 템플릿이 없습니다 — 설정 페이지(/setup)에서 .key 파일을 선택하세요.")
+        path, build_steps, shrunk = keynote_build.build(data, str(tpl), f"{out}.key")
         timer.merge(build_steps)
         # Which 교회소식 items auto-fit shrank, next to the draft for the review page (fit_path).
         fit_path(path).write_text(json.dumps(shrunk))

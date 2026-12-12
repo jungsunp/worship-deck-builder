@@ -7,8 +7,10 @@ a PDF preview of the draft. This is the human-in-the-loop checkpoint.
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -21,7 +23,7 @@ from fastapi import BackgroundTasks, Body, FastAPI, File, HTTPException, UploadF
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from worship_deck import hymn, library, obs, parse, photos, pipeline, store
+from worship_deck import cleanup, hymn, library, obs, parse, photos, pipeline, settings, store
 from worship_deck.bible import verses
 from worship_deck.keynote import build as keynote_build
 from worship_deck.lyrics import linebreak
@@ -34,10 +36,30 @@ from worship_deck.parse import ServiceData
 
 app = FastAPI(title="Worship Deck")
 
+
+@app.on_event("startup")
+def _prune_old_builds() -> None:
+    """Drop weekly builds past KEEP_BUILD_WEEKS (they regenerate from the run); never fails startup."""
+    try:
+        cleanup.prune()
+    except Exception:  # noqa: BLE001 - housekeeping must not stop the app from starting
+        obs.configure_logging().exception("pruning old builds failed")
+
 # Pages are static files (#131): app.py is API-only. review.html reads its date from
 # location.pathname, so one file serves every /review/{date}. Shared tokens in app.css.
 STATIC_DIR = Path(__file__).parent / "static"
-app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+
+class _RevalidatingStatic(StaticFiles):
+    """Shared CSS/JS are edited between app updates; without this the webview keeps stale ones."""
+
+    async def get_response(self, path, scope):
+        resp = await super().get_response(path, scope)
+        resp.headers["Cache-Control"] = "no-cache"
+        return resp
+
+
+app.mount("/static", _RevalidatingStatic(directory=STATIC_DIR), name="static")
 
 _IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg"}
 
@@ -81,20 +103,23 @@ _REFRESH_LABELS = {
 }
 
 
-def _kept_on_reassemble(existing: ServiceData) -> list[str]:
-    """Labels for the review edits a re-assemble would preserve, for the confirm dialog (#105)."""
+def _kept_on_reassemble(existing: ServiceData, edited: list[str]) -> list[str]:
+    """Labels for the review edits a re-assemble would preserve, for the confirm dialog (#105).
+
+    `edited` is existing.edited_fields minus the sections whose inbox input changed.
+    """
     kept: list[str] = []
     # Unedited choir/confession with no inbox input are carried over as-is (edited ones are
     # covered by _EDIT_LABELS below; with inbox input present they refresh instead).
     if (
         existing.choir_song.get("title")
-        and "choir_song" not in existing.edited_fields
+        and "choir_song" not in edited
         and _choir_text() is None
     ):
         kept.append("성가대 choir lyrics")
     if (
         existing.confession_song.get("title")
-        and "confession_song" not in existing.edited_fields
+        and "confession_song" not in edited
         and _confession_path() is None
         and _confession_pick() is None
         and _confession_text() is None
@@ -102,7 +127,7 @@ def _kept_on_reassemble(existing: ServiceData) -> list[str]:
         kept.append("고백의 찬양 lyrics")
     if (
         existing.worship_after_sermon
-        and "worship_after_sermon" not in existing.edited_fields
+        and "worship_after_sermon" not in edited
         and not _sermon_song_paths()
         and _sermon_song_text() is None
     ):
@@ -113,16 +138,20 @@ def _kept_on_reassemble(existing: ServiceData) -> list[str]:
         kept.append("추가 말씀 구절 (" + ", ".join(existing.sermon_extra_refs) + ")")
     if existing.announcement_photos:
         kept.append(f"교회소식 사진 ({len(existing.announcement_photos)}장)")
-    kept += [_EDIT_LABELS[f] for f in existing.edited_fields if f in _EDIT_LABELS]
+    kept += [_EDIT_LABELS[f] for f in edited if f in _EDIT_LABELS]
     return kept
 
 
-def _refreshed_on_reassemble(existing: ServiceData, hymn_changed: bool) -> list[str]:
+def _refreshed_on_reassemble(
+    existing: ServiceData, hymn_changed: bool, edited: list[str], input_changed: set[str]
+) -> list[str]:
     """Labels for the sections a re-assemble would overwrite from the bulletin (#105).
 
     Bible verses always refresh when their input exists; the editable-parsed fields refresh only
     when the operator has NOT edited them. 봉헌 hymn slides re-download (reselecting every slide)
     only when the hymn number changed — an unchanged hymn keeps the operator's kept subset (#108).
+    `edited` is existing.edited_fields minus `input_changed` — the edited sections whose inbox
+    input changed, which refresh anyway and say that the edits will be replaced.
     """
     refreshed: list[str] = []
     if existing.call_to_worship_ref or existing.sermon_ref:
@@ -130,7 +159,10 @@ def _refreshed_on_reassemble(existing: ServiceData, hymn_changed: bool) -> list[
     if existing.offering_hymn_number and (hymn_changed or not existing.offering_hymn_images):
         refreshed.append("봉헌 hymn slide images")
     for f in _EDITABLE_PARSED:
-        if f in existing.edited_fields:
+        if f in edited:
+            continue
+        if f in input_changed and f in existing.edited_fields:
+            refreshed.append(_REFRESH_LABELS[f] + " — 새 입력 감지, 검토 편집 내용 대체")
             continue
         if f.startswith("offering_hymn_") and not existing.offering_hymn_number:
             continue  # no 봉헌 this week — don't list hymn number/title
@@ -170,14 +202,114 @@ HYMN_DIR = Path("data/runs")
 LABELS_FILE = Path("data/custom_labels.json")
 
 
+def _version() -> str:
+    """The promoted tag this install runs (e.g. v2026.11.29); a dev checkout shows tag-N-gSHA."""
+    try:
+        return subprocess.run(["git", "describe", "--tags", "--always", "--match", "v*"],
+                              cwd=Path(__file__).parents[3], capture_output=True, text=True,
+                              timeout=5, check=False).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+VERSION = _version()  # read once: an update only takes effect on restart anyway
+
+
 @app.get("/health")
 def health() -> dict:
-    return {"status": "ok"}
+    return {"status": "ok", "version": VERSION}
+
+
+# ── First-run setup (#283): ESV key, Keynote template, dependency check ──
+# The key is written to .env and never returned or logged.
+
+@app.get("/setup")
+def setup_page() -> FileResponse:
+    return FileResponse(STATIC_DIR / "setup.html", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/setup/status")
+def setup_status() -> dict:
+    return {
+        "esv_set": bool(os.environ.get("ESV_API_KEY")),
+        "template": settings.selected_template(),
+        "templates": settings.list_templates(),
+        "deps": settings.dependencies(),
+        "builds": {**cleanup.usage(), "keep_weeks": cleanup.keep_weeks()},
+    }
+
+
+@app.post("/setup/cleanup")
+def setup_cleanup(payload: dict = Body(default={})) -> dict:
+    """Optionally set how many weeks of builds to keep, then prune now."""
+    if "keep_weeks" in payload:
+        try:
+            weeks = int(payload["keep_weeks"])
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400, detail="주 단위 숫자를 입력하세요")
+        if not 1 <= weeks <= 520:
+            raise HTTPException(status_code=400, detail="1~520 사이로 입력하세요")
+        settings.set_env("KEEP_BUILD_WEEKS", str(weeks))
+    result = cleanup.prune()
+    return {**result, "builds": {**cleanup.usage(), "keep_weeks": cleanup.keep_weeks()}}
+
+
+@app.post("/setup/esv")
+def setup_esv(payload: dict = Body(...)) -> dict:
+    key = str(payload.get("key", "")).strip()
+    if not key:
+        raise HTTPException(status_code=400, detail="키를 입력하세요")
+    try:
+        settings.set_env("ESV_API_KEY", key)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"saved": True}
+
+
+@app.post("/setup/esv/test")
+def setup_esv_test(payload: dict = Body(default={})) -> dict:
+    """Look up John 3:16 with the typed key (or the saved one) and say plainly what happened."""
+    key = str(payload.get("key", "")).strip() or os.environ.get("ESV_API_KEY", "")
+    if not key:
+        return {"ok": False, "message": "키가 없습니다"}
+    try:
+        r = httpx.get("https://api.esv.org/v3/passage/text/", params={"q": "John 3:16"},
+                      headers={"Authorization": f"Token {key}"}, timeout=10)
+    except httpx.HTTPError:
+        return {"ok": False, "message": "ESV 서버에 연결할 수 없습니다 (인터넷 확인)"}
+    if r.status_code in (401, 403):
+        return {"ok": False, "message": "키가 올바르지 않습니다"}
+    if not r.is_success:
+        return {"ok": False, "message": f"ESV 오류 ({r.status_code})"}
+    return {"ok": True, "message": "✓ " + r.json()["passages"][0].strip()[:60]}
+
+
+@app.post("/setup/template")
+def setup_template(payload: dict = Body(...)) -> dict:
+    try:
+        settings.choose_template(str(payload.get("name", "")))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"template": settings.selected_template()}
+
+
+@app.post("/setup/template/upload")
+def setup_template_upload(file: UploadFile = File(...)) -> dict:
+    import tempfile
+    with tempfile.NamedTemporaryFile(suffix=".key") as tmp:
+        shutil.copyfileobj(file.file, tmp)
+        tmp.flush()
+        try:
+            name = settings.add_template(Path(tmp.name), file.filename or "")
+            settings.choose_template(name)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+    return {"template": settings.selected_template()}
 
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(STATIC_DIR / "index.html")
+    return FileResponse(STATIC_DIR / "index.html", headers={"Cache-Control": "no-store"})
 
 
 # Each required source has a dedicated upload slot (#109); slot identity is the reserved
@@ -498,6 +630,52 @@ def _choir_text() -> str | None:
     return text if text.strip() else None
 
 
+def _input_fingerprints() -> dict[str, str]:
+    """Hash of each inbox-fed section's current inbox input ("" when it has none).
+
+    Every input a section could use is hashed (not just the one that wins), by name and bytes in
+    the order assemble reads them — so a new, removed, replaced or reordered sheet, or edited
+    text, changes the hash.
+    """
+    def digest(paths: list[Path | None]) -> str:
+        h = hashlib.sha256()
+        present = [p for p in paths if p is not None and p.is_file()]
+        for p in present:
+            h.update(p.name.encode() + b"\0" + p.read_bytes() + b"\0")
+        return h.hexdigest() if present else ""
+
+    return {
+        "worship_songs": digest(list(_sheet_paths())),
+        "choir_song": digest([INBOX_DIR / "choir.txt"]),
+        "confession_song": digest(
+            [_confession_pick_file(), INBOX_DIR / "confession.txt", _confession_path()]
+        ),
+        "worship_after_sermon": digest([INBOX_DIR / "sermonsong.txt", *_sermon_song_paths()]),
+    }
+
+
+def _changed_inputs(existing: ServiceData, fresh: dict[str, str]) -> set[str]:
+    """Sections whose inbox input differs from what the stored run was assembled from.
+
+    A section with no input now is never "changed", so removing a file never wipes edits. A run
+    saved before fingerprints existed has none stored, so any present input counts as changed.
+    """
+    return {f for f, fp in fresh.items() if fp and fp != existing.input_fingerprints.get(f)}
+
+
+def _drop_stale_suggestions(service_date: str, keys: set[str]) -> None:
+    """Remove /prep-week suggestions (#209) for song sections rebuilt from new input — they
+    describe the old sheets and would offer the wrong songs in review."""
+    doc = lyrics_suggest.load_sidecar(service_date)
+    if not doc or not keys & doc.keys():
+        return
+    for k in keys:
+        doc.pop(k, None)
+    lyrics_suggest.sidecar_path(service_date).write_text(
+        json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+
+
 def _assemble_async(service_date: str) -> None:
     """Run the long read-only steps (transcribe + verses) and update the run + status.
 
@@ -668,15 +846,22 @@ def assemble(background_tasks: BackgroundTasks, confirm: bool = False) -> dict:
     # re-fetched fresh (below and in _refreshed). (data.offering_hymn_number is the fresh parse
     # here, pre-merge.)
     hymn_changed = existing is not None and data.offering_hymn_number != existing.offering_hymn_number
+    # New/changed inbox input (sheets, typed lyrics, a library pick) for a section supersedes the
+    # operator's edits of it: that section drops out of the edited set and is rebuilt.
+    fingerprints = _input_fingerprints()
+    input_changed = _changed_inputs(existing, fingerprints) if existing is not None else set()
+    edited = [f for f in existing.edited_fields if f not in input_changed] if existing else []
     if existing is not None and not confirm:
         return {
             "service_date": service_date,
             "needs_confirm": True,
-            "kept": _kept_on_reassemble(existing),
-            "refresh": _refreshed_on_reassemble(existing, hymn_changed),
+            "kept": _kept_on_reassemble(existing, edited),
+            "refresh": _refreshed_on_reassemble(existing, hymn_changed, edited, input_changed),
         }
+    data.input_fingerprints = fingerprints
     if existing is not None:
-        data.edited_fields = list(existing.edited_fields)
+        _drop_stale_suggestions(service_date, input_changed)
+        data.edited_fields = edited
         # Carry over choir/confession as the baseline; _assemble_async refreshes them from the
         # inbox only when unedited and the inbox input exists.
         data.choir_song = existing.choir_song
@@ -690,7 +875,7 @@ def assemble(background_tasks: BackgroundTasks, confirm: bool = False) -> dict:
         # it non-empty makes _assemble_async skip the re-fetch that would reselect all slides.
         if not hymn_changed:
             data.offering_hymn_images = existing.offering_hymn_images
-        for f in existing.edited_fields:  # preserve operator-edited parsed fields
+        for f in edited:  # preserve operator-edited parsed fields
             setattr(data, f, getattr(existing, f))
 
     store.save(service_date, data)
@@ -721,12 +906,12 @@ def review(service_date: str) -> FileResponse:
 
 @app.get("/history")
 def history() -> FileResponse:
-    return FileResponse(STATIC_DIR / "runs.html")
+    return FileResponse(STATIC_DIR / "runs.html", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/perf")
 def perf_page() -> FileResponse:
-    return FileResponse(STATIC_DIR / "perf.html")
+    return FileResponse(STATIC_DIR / "perf.html", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/perf")
@@ -792,6 +977,7 @@ def put_run(service_date: str, body: dict = Body(...)) -> dict:
     # The photo list is owned by the /photos endpoints (files live on disk beside it); a page
     # holding a stale copy must not resurrect deleted photos. Only the placement is editable here.
     data.announcement_photos = existing.announcement_photos if existing else []
+    data.input_fingerprints = existing.input_fingerprints if existing else {}  # set by assemble
     data.announcement_photos_after = max(0, int(data.announcement_photos_after or 0))
     # The single-song sections seed an empty V1 card in review; an untouched section must read as
     # "no content" (title-less, no lyrics) so it isn't built and isn't flagged as an edit (#105).
@@ -1094,18 +1280,6 @@ def draft_pdf(service_date: str) -> FileResponse:
 # ── Build (Generate) ─────────────────────────────────────────────────────────
 
 
-def _songs_missing_lyrics(data: ServiceData) -> list[str]:
-    """Names of unresolved songs left with no lyric lines (a lookup miss, or a ＋ 곡 left blank)."""
-    songs = [*data.worship_songs, data.confession_song, *data.worship_after_sermon]
-    return [
-        s.get("title") or "(제목 없음)"
-        for s in songs
-        if s and s.get("provenance", {}).get("source") in ("ocr", "added") and not any(
-            ln.strip() for ln in s.get("lines", [])
-        )
-    ]
-
-
 def _build_async(service_date: str, target: str) -> None:
     """Build the draft from the reviewed run with the chosen builder, then open it on the Mac.
 
@@ -1120,6 +1294,7 @@ def _build_async(service_date: str, target: str) -> None:
     logger = obs.configure_logging()
     t0 = time.monotonic()
     try:
+        skipped = pipeline.songs_missing_lyrics(store.load(service_date))
         path = pipeline.run(service_date, target)
         # Export the PDF preview from the still-open draft (#23). Best-effort: the build already
         # succeeded, so a failed export shouldn't flip the status to error — just no preview link.
@@ -1143,7 +1318,7 @@ def _build_async(service_date: str, target: str) -> None:
         total = round(time.monotonic() - t0, 1)
         _BUILD_STATUS[service_date] = {
             "status": "done", "target": target, "path": path, "pdf": pdf_url,
-            "announce_shrunk": shrunk, "error": None, "seconds": total,
+            "announce_shrunk": shrunk, "skipped_songs": skipped, "error": None, "seconds": total,
         }
         logger.info("Built %s draft for %s at %s in %.1fs", target, service_date, path, total)
     except Exception as e:  # surface to the page, don't crash the worker
@@ -1167,15 +1342,32 @@ def build_run(service_date: str, background_tasks: BackgroundTasks, target: str 
         raise HTTPException(status_code=400, detail="service_date must be YYYY-MM-DD")
     if not store.exists(service_date):
         raise HTTPException(status_code=404, detail="no run for that date")
-    # A gasazip miss leaves a song with a title but no lyrics for the operator to resolve in
-    # review (#213); a ＋ 곡 the operator never filled in is the same hole (#231). Building
-    # either would silently ship blank lyric slides, so refuse by name.
-    empty = _songs_missing_lyrics(store.load(service_date))
-    if empty:
-        raise HTTPException(status_code=400, detail=f"가사가 비어 있는 곡: {', '.join(empty)}")
+    # Songs still without lyrics (a gasazip miss, #213; a blank ＋ 곡, #231) don't block the
+    # build: pipeline.run leaves them out and the finished status names them.
     _BUILD_STATUS[service_date] = {"status": "running", "target": target, "path": None, "error": None}
     background_tasks.add_task(_build_async, service_date, target)
     return {"service_date": service_date, "status_url": f"/runs/{service_date}/build/status"}
+
+
+@app.post("/runs/{service_date}/open")
+def open_draft(service_date: str, target: str = "keynote") -> dict:
+    """Open the built deck on this Mac: the .key in Keynote, or reveal the .probundle in Finder (#274).
+
+    The server and the browser share one Mac in the local app, so this just runs `open` / `open -R`.
+    """
+    if target not in ("keynote", "pro"):
+        raise HTTPException(status_code=400, detail="target must be 'keynote' or 'pro'")
+    try:
+        store.path_for(service_date)  # validate the date shape
+    except ValueError:
+        raise HTTPException(status_code=400, detail="service_date must be YYYY-MM-DD")
+    ext = "key" if target == "keynote" else "probundle"
+    deck = Path(f"data/drafts/draft-{service_date}.{ext}")
+    if not deck.exists():
+        raise HTTPException(status_code=404, detail="no built deck for that date")
+    cmd = ["open", str(deck)] if target == "keynote" else ["open", "-R", str(deck)]
+    subprocess.run(cmd, check=False)
+    return {"opened": str(deck)}
 
 
 @app.get("/runs/{service_date}/build/status")

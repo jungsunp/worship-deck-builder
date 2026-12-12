@@ -21,7 +21,7 @@ Drive Keynote via `osascript <file.applescript>`, mirroring `lyrics/transcribe.p
 
 ## Lyric transcription (Apple Vision OCR + gasazip)
 
-Lyric transcription needs no API key and **no local model** (#213 removed the Ollama path): Apple Vision OCR via `swift src/worship_deck/lyrics/ocr_ko.swift <img>` (needs Xcode Command Line Tools; groups observations by baseline into whole lines) identifies the sheet's title and produces search fragments; the lyrics themselves always come from gasazip.com. OCR text is note-split (`사 - 랑 하 - 는`) and is **never** used as slide text — a sheet whose song can't be found comes back with no lyrics and the operator picks a candidate in review.
+Lyric transcription needs no API key and **no local model** (#213 removed the Ollama path): Apple Vision OCR via `swift src/worship_deck/lyrics/ocr_ko.swift <img>` (needs Xcode Command Line Tools; groups observations by baseline into whole lines) identifies the sheet's title and produces search fragments; the lyrics themselves come from the cross-week song library (`library.match_worship`, #204 — songs the operator already confirmed) or else gasazip.com. OCR text is note-split (`사 - 랑 하 - 는`) and is **never** used as slide text — a sheet whose song can't be found comes back with no lyrics and the operator picks a candidate in review.
 
 Why the model went: on 2026-07-26 the assemble took 156.6s, 3 of 4 sheets fell back to Ollama reassembly (~25s each), and the operator discarded every one of them and re-searched by hand. After #213 the same four sheets take **19.5s** and resolve **all three songs** automatically (the fourth sheet is a continuation page). (Only 116s of that 156.6s was accounted for by step timers; the untimed `rebreak` Ollama call was the suspect, though these sheets had no over-long lines for it to split — the gap was never explained.) The 2026-06-11 bake-off notes (`qwen3:14b` + v3 prompt + `think: true`; 27b better but ~100s/sheet) are in git history if reassembly is ever revisited — but recall that the failures it was covering were *lookup* failures, fixed far more cheaply by query variants (below).
 
@@ -59,7 +59,6 @@ Why the model went: on 2026-07-26 the assemble took 156.6s, 3 of 4 sheets fell b
 
 ## Testing & env one-offs
 
-- `source .env` fails (unquoted space in `INBOX_DIR`); load a single var with `export $(grep '^ESV_API_KEY=' .env | xargs)`.
 - Mock `httpx.get` in tests with `monkeypatch.setattr(httpx, "get", lambda *a, **kw: _FakeResponse())` and a minimal `_FakeResponse` class (see `tests/test_esv.py`). No `respx` or `pytest-httpx` needed.
 - **`pytest` in a git worktree silently tests the *main* checkout.** The shared `.venv` is an
   editable install of the main working tree, so `import worship_deck` resolves there and your

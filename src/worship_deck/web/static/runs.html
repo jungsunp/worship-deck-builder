@@ -5,27 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Worship Deck — 지난 실행</title>
 <link rel="icon" href="/static/favicon.svg">
-<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/app.css?v=284">
 <style>
-  a { color: var(--blue); }
-  .hint { color: var(--gray-600); font-size: 0.85rem; }
-  #history { list-style: none; padding: 0; margin: 0; }
-  #history li { padding: 0.6rem 0; border-bottom: 1px solid var(--gray-100); }
-  .runrow .main { display: flex; align-items: center; gap: 0.5rem; text-decoration: none;
-                  min-height: 44px; }
-  .runrow .date { flex: 1; font-size: 1rem; }
-  .runrow .badge { flex: none; font-size: 0.9rem; }
-  .badge.err { color: var(--red); font-weight: 700; }
-  .badge.none { color: var(--gray-500); }
-  .runrow .sub { color: var(--gray-600); font-size: 0.85rem; margin-top: 0.25rem; }
-  .runrow .sub:empty { display: none; }
-  .nav { display: flex; gap: 1rem; align-items: center; }
+  #history { list-style: none; padding: 0; margin: 0; border: 1px solid var(--gray-200);
+             border-radius: 10px; background: var(--bg-elev); overflow: hidden; }
+  .runrow { display: flex; align-items: center; gap: var(--space-3); padding: 10px var(--space-4);
+            border-bottom: 1px solid var(--gray-100); cursor: pointer; }
+  .runrow:last-child { border-bottom: 0; }
+  .runrow:hover { background: var(--bg-hover); }
+  .runrow .date { font-weight: 600; flex: none; min-width: 7rem; }
+  .runrow .sub { flex: 1; min-width: 0; color: var(--gray-600); font-size: 0.85rem; }
+  .runrow .badge { flex: none; font-size: 0.85rem; }
+  .empty { padding: var(--space-4); }
 </style>
 </head>
-<body>
-<div class="nav"><a href="/">← 홈</a><a href="/perf">성능 →</a></div>
-<h1>지난 실행</h1>
+<body data-page="history" data-title="지난 실행">
+<main>
 <ul id="history"></ul>
+</main>
+<script src="/static/shell.js?v=284"></script>
 <script>
 function fmtDur(s) {
   const m = Math.floor(s / 60), sec = Math.round(s % 60);
@@ -62,29 +60,28 @@ async function load() {
     if (!perfByDate[d][ph]) perfByDate[d][ph] = rec;  // first = newest (reversed list)
   }
   const ul = document.getElementById('history');
-  ul.innerHTML = runs.length ? '' : '<li class="hint">(아직 없음 — 먼저 Assemble 하세요)</li>';
+  ul.innerHTML = runs.length ? '' : '<li class="hint empty">아직 없음 — 먼저 준비물 화면에서 Assemble 하세요</li>';
   for (const d of runs) {
-    const li = document.createElement('li'); li.className = 'runrow';
-    const a = document.createElement('a'); a.className = 'main'; a.href = '/review/' + d;
-    const date = document.createElement('span'); date.className = 'date';
-    date.textContent = d + ' — 검토 →';
-    const badge = document.createElement('span'); badge.className = 'badge none';
-    badge.textContent = '…';
-    a.append(date, badge);
-    const sub = document.createElement('div'); sub.className = 'sub';
+    const li = document.createElement('li'); li.className = 'runrow'; li.tabIndex = 0;
+    li.setAttribute('role', 'link');
+    const open = () => { location.href = '/review/' + d; };
+    li.onclick = open;
+    li.onkeydown = e => { if (e.key === 'Enter') open(); };
+    const date = document.createElement('span'); date.className = 'date'; date.textContent = d;
+    const sub = document.createElement('span'); sub.className = 'sub';
     const p = perfByDate[d] || {};
     const parts = [];
-    if (p.assemble?.seconds) parts.push('Assemble: ' + fmtDur(p.assemble.seconds));
-    if (p.build?.seconds) parts.push('Build: ' + fmtDur(p.build.seconds));
-    if (parts.length) sub.textContent = parts.join(' • ');
-    if (hasPdf.has(d)) {  // persistent preview link to the built draft (#102)
-      if (sub.textContent) sub.append(' • ');
-      const pdf = document.createElement('a');
-      pdf.href = '/runs/' + d + '/draft.pdf'; pdf.target = '_blank';
-      pdf.textContent = '📄 PDF';
-      sub.append(pdf);
+    if (p.assemble?.seconds) parts.push('Assemble ' + fmtDur(p.assemble.seconds));
+    if (p.build?.seconds) parts.push('Build ' + fmtDur(p.build.seconds));
+    sub.textContent = parts.join(' · ');
+    const badge = document.createElement('span'); badge.className = 'badge none'; badge.textContent = '…';
+    li.append(date, sub, badge);
+    if (hasPdf.has(d)) {  // persistent preview of the built draft (#102)
+      const pdf = document.createElement('button'); pdf.type = 'button'; pdf.className = 'iconbtn';
+      pdf.title = '초안 PDF 보기'; pdf.append(icon('doc'));
+      pdf.onclick = e => { e.stopPropagation(); window.open('/runs/' + d + '/draft.pdf', '_blank'); };
+      li.append(pdf);
     }
-    li.append(a, sub);
     ul.appendChild(li);
     fillBadge(d, badge);
   }
