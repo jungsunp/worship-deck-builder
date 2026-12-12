@@ -5,9 +5,12 @@ description: Read this week's band lead sheets (찬양 medley and any 설교후 
 
 # /prep-week <date> — sheet marks → review suggestions (#209)
 
-Run **after assemble, before review**, from the repo root (the main checkout, where `data/`
-lives). `<date>` is the run date (`YYYY-MM-DD`, e.g. `2026-11-15`); with no date, use the
-newest `data/runs/*.json`.
+Run **after assemble, before review**, from the app's data root: the installed Mac app at
+`~/WorshipDeck` (where the operator assembles; its own `.venv` and `data/`). Every `data/…`
+path below is relative to it and the helpers resolve `data/` from the working directory, so
+start each command with `cd ~/WorshipDeck &&`. Only if `~/WorshipDeck/data/runs/` doesn't
+exist, fall back to the repo's main checkout. `<date>` is the run date (`YYYY-MM-DD`, e.g.
+`2026-11-15`); with no date, use the newest `data/runs/YYYY-MM-DD.json` there.
 
 You read the sheets; `worship_deck.lyrics.suggest` does everything deterministic. **Lyric
 text always comes from gasazip — never type lyrics from the image.** The only text you write
