@@ -150,6 +150,29 @@ def parse_ref(reference: str) -> BibleRef:
     )
 
 
+def parse_refs(reference: str) -> list[BibleRef]:
+    """Parse a reference that may list several passages of one book, comma-separated.
+
+    "삼상 19:1, 20:1" -> 1 Samuel 19:1 and 1 Samuel 20:1. A part without a chapter continues the
+    previous part's: "눅 22:14, 19-20" -> Luke 22:14 and Luke 22:19-20. A plain reference comes
+    back as a one-item list.
+
+    Raises:
+        ValueError: as ``parse_ref``, if any part is unrecognizable.
+    """
+    first, *rest = reference.split(",")
+    refs = [parse_ref(first)]
+    book_token = first.split()[0]
+    for part in rest:
+        part = part.strip()
+        if ":" not in part:
+            if refs[-1].verse_start is None:  # "시 133, 134": no verse list to continue
+                raise ValueError(f"Unrecognizable Bible reference: {reference!r}")
+            part = f"{refs[-1].chapter}:{part}"
+        refs.append(parse_ref(f"{book_token} {part}"))
+    return refs
+
+
 def korean_ref(reference: str) -> str:
     """Spell a reference's book out in full Korean: "삼상 14:23-52" -> "사무엘상 14:23-52".
 
@@ -162,10 +185,8 @@ def korean_ref(reference: str) -> str:
     Returns ``reference`` unchanged when it can't be parsed or the book isn't recognized: a
     divider subtitle is decoration, and a week with an odd reference should still build.
     """
-    m = _REF_RE.match(reference.strip())
-    if not m:
+    try:
+        english = parse_refs(reference)[0].book
+    except ValueError:
         return reference
-    english = _KOREAN_BOOKS.get(m.group("book"))
-    if english is None:
-        return reference
-    return f"{_FULL_BY_ENGLISH[english]} {reference.strip()[m.end('book'):].lstrip()}"
+    return f"{_FULL_BY_ENGLISH[english]} {reference.split(maxsplit=1)[1].rstrip()}"

@@ -269,6 +269,10 @@ def test_parse_bible_refs_and_sermon_title() -> None:
         # Parenthesized ref mid-line → title kept, ref stripped + captured
         ("이를 행하여 나를기념하라 (눅 22:14-24) 홍길동 목사",
          ("이를 행하여 나를기념하라", "홍길동 목사", "눅 22:14-24")),
+        # Ref listing two chapters, parenthesized and inline
+        ("하나님의 사람 (삼상 19:1, 20:1) 홍길동 목사",
+         ("하나님의 사람", "홍길동 목사", "삼상 19:1, 20:1")),
+        ("삼상 19:1, 20:1 홍길동 목사", ("", "홍길동 목사", "삼상 19:1, 20:1")),
         # Leader token at end, no ref
         ("사도신경 다함께", ("사도신경", "다함께", "")),
         # Title-suffix leader (목사/전도사/…) peeled as two tokens
