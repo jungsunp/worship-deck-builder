@@ -1150,6 +1150,21 @@ def test_put_run_sermon_title_ref_editable_and_relooked_up(_runs, monkeypatch) -
     assert store.load(_runs).sermon_passage == []
 
 
+def test_put_run_retries_failed_lookups_on_save(_runs, monkeypatch) -> None:
+    # The warning says "다시 저장": saving again with the refs untouched must retry.
+    data = _fake_run()
+    data.sermon_ref, data.sermon_passage = "삼상 19:1, 20:1", []
+    data.sermon_extra_refs, data.sermon_extra_passages = ["요 3:16"], [[]]
+    store.save(_runs, data)
+    monkeypatch.setattr(
+        app_module.verses, "lookup_verses",
+        lambda ref: [Verse(number="19:1", korean="한글", english="english")],
+    )
+    assert "warnings" not in client.put(f"/runs/{_runs}", json=client.get(f"/runs/{_runs}").json()).json()
+    saved = store.load(_runs)
+    assert saved.sermon_passage and saved.sermon_extra_passages[0]
+
+
 def test_put_run_failed_extra_ref_warns_and_saves(_runs, monkeypatch) -> None:
     store.save(_runs, _fake_run())
 

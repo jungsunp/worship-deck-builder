@@ -989,8 +989,8 @@ def put_run(service_date: str, body: dict = Body(...)) -> dict:
     data.worship_after_sermon = [s for s in data.worship_after_sermon if not _blank(s)]
     # Extra sermon refs (#114) are looked up on save, not at build: a typo'd ref fails here
     # with a visible warning instead of a minute into the Keynote build, and the review page
-    # can preview the verses. Only changed refs hit the network; a failed lookup stores an
-    # empty passage (build skips it) and the save still succeeds.
+    # can preview the verses. Only changed refs, or ones whose last lookup failed, hit the
+    # network; a failed lookup stores an empty passage (build skips it) and the save still succeeds.
     warnings: list[str] = []
     # Operator-typed refs: trim, and collapse stray spaces around ':' and '-' ("시 4: 15-20" →
     # "시 4:15-20") so parse_ref accepts them and the slide label shows the clean form.
@@ -1001,14 +1001,16 @@ def put_run(service_date: str, body: dict = Body(...)) -> dict:
     # re-looks-up the main passage here, same as the extra refs below.
     data.sermon_title = data.sermon_title.strip()
     data.sermon_ref = re.sub(r"\s*([:-])\s*", r"\1", data.sermon_ref.strip())
-    if data.sermon_ref != (existing.sermon_ref if existing else ""):
+    if data.sermon_ref != (existing.sermon_ref if existing else "") or not data.sermon_passage:
         data.sermon_passage = []
         if data.sermon_ref:
             try:
                 data.sermon_passage = [asdict(v) for v in verses.lookup_verses(data.sermon_ref)]
             except Exception:  # noqa: BLE001 - bad ref or lookup hiccup; keep the other edits
                 warnings.append(f"말씀 구절 '{data.sermon_ref}' 조회 실패 — 확인 후 다시 저장")
-    if data.sermon_extra_refs != (existing.sermon_extra_refs if existing else []):
+    if data.sermon_extra_refs != (existing.sermon_extra_refs if existing else []) or not all(
+        data.sermon_extra_passages
+    ):
         data.sermon_extra_passages = []
         for ref in data.sermon_extra_refs:
             try:

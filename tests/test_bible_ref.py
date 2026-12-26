@@ -10,6 +10,7 @@ from worship_deck.bible.ref import (
     BibleRef,
     korean_ref,
     parse_ref,
+    parse_refs,
 )
 
 # ---------------------------------------------------------------------------
@@ -93,6 +94,10 @@ def test_korean_ref_spells_the_abbreviation_out() -> None:
     assert korean_ref("시 133") == "시편 133"          # chapter-only refs keep their shape
 
 
+def test_korean_ref_spells_out_a_multi_chapter_reference() -> None:
+    assert korean_ref("삼상 19:1, 20:1") == "사무엘상 19:1, 20:1"
+
+
 def test_korean_ref_leaves_a_reference_that_is_already_spelled_out() -> None:
     assert korean_ref("요한복음 4:43-54") == "요한복음 4:43-54"
 
@@ -109,3 +114,27 @@ def test_korean_ref_passes_an_unparseable_reference_through() -> None:
     assert korean_ref("") == ""
     assert korean_ref("눅22:14") == "눅22:14"
     assert korean_ref("Luk 22:14") == "Luk 22:14"
+
+
+# ---------------------------------------------------------------------------
+# parse_refs — comma-separated passages of one book
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("reference", "expected"),
+    [
+        ("삼상 19:1, 20:1", [BibleRef("1 Samuel", 19, 1, None), BibleRef("1 Samuel", 20, 1, None)]),
+        ("삼상 19:1-3,20:4-5", [BibleRef("1 Samuel", 19, 1, 3), BibleRef("1 Samuel", 20, 4, 5)]),
+        ("눅 22:14, 19-20", [BibleRef("Luke", 22, 14, None), BibleRef("Luke", 22, 19, 20)]),
+        ("시 133", [BibleRef("Psalms", 133, None, None)]),
+    ],
+)
+def test_parse_refs(reference: str, expected: list[BibleRef]) -> None:
+    assert parse_refs(reference) == expected
+
+
+@pytest.mark.parametrize("bad", ["", "삼상 19:1,", "삼상 19:1, abc", "시 133, 134"])
+def test_parse_refs_rejects(bad: str) -> None:
+    with pytest.raises(ValueError):
+        parse_refs(bad)

@@ -17,10 +17,12 @@ from worship_deck.bible.ref import _KOREAN_BOOKS as _BOOKS
 
 # Sorted longest-first so alternation matches greedily (e.g. "삼상" before "삼")
 _BOOK_PAT = "|".join(re.escape(k) for k in sorted(_BOOKS, key=len, reverse=True))
+# Chapter:verse part of a ref, incl. a comma-separated list: "22:14-24", "19:1, 20:1"
+_CV_PAT = r"\d[\d:\-]*(?:\s*,\s*\d[\d:\-]*)*"
 # Parenthesized Bible ref: (눅 22:14-24) — stripped from song titles in _split_content
-_PAREN_REF_RE = re.compile(r"\((?:" + _BOOK_PAT + r")\s+\d[\d:,\-]*\)")
+_PAREN_REF_RE = re.compile(r"\((?:" + _BOOK_PAT + r")\s+" + _CV_PAT + r"\)")
 # Inline Bible ref at start of content: "시 133:1-3 홍길동 목사"
-_INLINE_REF_RE = re.compile(r"^(?:" + _BOOK_PAT + r")\s+\d[\d:,\-]*")
+_INLINE_REF_RE = re.compile(r"^(?:" + _BOOK_PAT + r")\s+" + _CV_PAT)
 
 _TITLE_SUFFIXES = {"목사", "전도사", "집사", "장로", "권사", "사모"}
 _LEADER_TOKENS = {"다함께", "성가대"}

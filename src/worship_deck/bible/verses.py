@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 from worship_deck.bible.esv import _ref_to_query, fetch_esv
 from worship_deck.bible.kkrv import fetch_korean
-from worship_deck.bible.ref import parse_ref
+from worship_deck.bible.ref import parse_refs
 
 
 @dataclass
@@ -25,17 +25,17 @@ class Passage:
 
 def lookup(reference: str) -> Passage:
     """Resolve a Korean-style reference to 개역한글 + ESV text."""
-    ref = parse_ref(reference)
+    refs = parse_refs(reference)
     return Passage(
         reference=reference,
-        korean=fetch_korean(ref),
-        english=fetch_esv(ref),
+        korean="\n".join(fetch_korean(ref) for ref in refs),
+        english="\n".join(fetch_esv(ref) for ref in refs),
     )
 
 
 @dataclass
 class Verse:
-    number: int
+    number: int | str  # "19:1" when the reference spans chapters, else the bare verse number
     korean: str    # 개역한글, no number prefix
     english: str   # ESV, no number prefix
 
@@ -72,15 +72,21 @@ def lookup_verses(reference: str) -> list[Verse]:
     from ref.verse_start, assuming a contiguous range (the common case for these slides).
     ESV verses are matched to those numbers by their bracketed marker. Both languages are
     condensed to single lines so Keynote can reflow them to the box width.
+
+    A comma-separated reference ("삼상 19:1, 20:1") is looked up part by part. When its parts
+    are in different chapters the verses are numbered "19:1", "20:1" — bare numbers would put
+    two verse 1s on the slide.
     """
-    ref = parse_ref(reference)
-    korean_lines = fetch_korean(ref).split("\n")
-    english_by_num = _split_esv_verses(fetch_esv(ref))
-    start = ref.verse_start if ref.verse_start is not None else 1
-    return [
-        Verse(number=start + i, korean=_condense(kr), english=english_by_num.get(start + i, ""))
-        for i, kr in enumerate(korean_lines)
-    ]
+    refs = parse_refs(reference)
+    multi_chapter = len({ref.chapter for ref in refs}) > 1
+    out: list[Verse] = []
+    for ref in refs:
+        english_by_num = _split_esv_verses(fetch_esv(ref))
+        start = ref.verse_start if ref.verse_start is not None else 1
+        for n, kr in enumerate(fetch_korean(ref).split("\n"), start):
+            number = f"{ref.chapter}:{n}" if multi_chapter else n
+            out.append(Verse(number, _condense(kr), english_by_num.get(n, "")))
+    return out
 
 
 def verse_labels(reference: str) -> tuple[str, str]:
@@ -90,10 +96,20 @@ def verse_labels(reference: str) -> tuple[str, str]:
     The Korean label keeps the raw reference; the English label uses the ESV book name.
     """
     kr_label = f"{reference}, 개역한글"
-    en_label = f"{_ref_to_query(parse_ref(reference))}, ESV"
+    en_label = f"{english_ref(reference)}, ESV"
     return kr_label, en_label
 
 
 def english_ref(reference: str) -> str:
-    """Return the bare ESV-style English reference, e.g. "삼상 5:1-12" -> "1 Samuel 5:1-12"."""
-    return _ref_to_query(parse_ref(reference))
+    """Return the bare ESV-style English reference, e.g. "삼상 5:1-12" -> "1 Samuel 5:1-12".
+
+    A comma-separated reference keeps its shape: "삼상 19:1, 20:1" -> "1 Samuel 19:1, 20:1".
+    """
+    first, *rest = parse_refs(reference)
+    parts = [_ref_to_query(first)]
+    chapter = first.chapter
+    for ref in rest:
+        part = _ref_to_query(ref).removeprefix(f"{ref.book} ")
+        parts.append(part.removeprefix(f"{chapter}:"))
+        chapter = ref.chapter
+    return ", ".join(parts)

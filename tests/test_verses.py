@@ -69,3 +69,21 @@ def test_verse_labels_builds_both_languages() -> None:
     kr, en = verse_labels("시 133:1-3")
     assert kr == "시 133:1-3, 개역한글"
     assert en == "Psalms 133:1-3, ESV"
+
+
+def test_lookup_verses_across_chapters(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Both verses are numbered 1 in the ESV text; each must land on its own chapter's 개역한글.
+    monkeypatch.setattr(verses_mod, "fetch_esv", lambda ref: f"[1] chapter {ref.chapter}")
+    result = lookup_verses("삼상 19:1, 20:1")
+    assert [(v.number, v.english) for v in result] == [("19:1", "chapter 19"), ("20:1", "chapter 20")]
+    assert "사울" in result[0].korean and "라마 나욧" in result[1].korean
+
+
+def test_lookup_verses_same_chapter_list_keeps_bare_numbers(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(verses_mod, "fetch_esv", lambda ref: f"[{ref.verse_start}] x")
+    assert [v.number for v in lookup_verses("시 133:1, 3")] == [1, 3]
+
+
+def test_verse_labels_multi_chapter() -> None:
+    assert verse_labels("삼상 19:1, 20:1") == ("삼상 19:1, 20:1, 개역한글", "1 Samuel 19:1, 20:1, ESV")
+    assert verse_labels("눅 22:14, 19-20")[1] == "Luke 22:14, 19-20, ESV"
