@@ -156,6 +156,9 @@
   .vlabel { color: var(--gray-600); font-size: 0.8rem; font-weight: 600; margin-top: 0.5rem; }
   .subhd { font-weight: 600; margin-top: 0.75rem; border-top: 1px solid var(--gray-100);
            padding-top: 0.5rem; }
+  .hymnverses { margin-top: 0.6rem; }
+  .hymnverses button { border-color: var(--green); color: var(--green); }
+  .hymnverses button.on { background: var(--green); color: var(--on-accent); }
   .hymngrid { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
   .hymnthumb { position: relative; width: 30%; cursor: pointer; border: 2px solid var(--green);
                border-radius: 6px; overflow: hidden; }
@@ -255,6 +258,7 @@ async function load() {
   try { customLabels = (await (await fetch('/api/labels')).json()).labels || []; } catch (e) { /* offline: dropdown still has the defaults */ }
   try { suggestions = await (await fetch('/runs/' + date + '/suggest')).json(); } catch (e) { /* no sidecar shown */ }
   if ((suggestions.announcements || []).length) collapsed.announce = false;  // show 교회소식 suggestions
+  if ((suggestions.confession_song || []).length) collapsed.confession = false;
   render();
 }
 
@@ -388,13 +392,16 @@ function sugCount(key) {
     return (suggestions.announcements || []).filter(r => r.edits.some((e, k) =>
       e.kind !== 'style' && !annDone.has(r.item + ':' + k) && annOpen(texts, r.item, e))).length;
   }
-  const songs = {opening: run.worship_songs, sermonsong: run.worship_after_sermon}[key];
+  const songs = {opening: run.worship_songs, sermonsong: run.worship_after_sermon,
+                 confession: run.confession_song && [run.confession_song]}[key];
   return (songs || []).filter((song, i) => {
-    const g = suggestionFor(song, key === 'opening' ? i : 'sermonsong:' + i);
-    return g && (g.continuation_of !== undefined || (g.sections && !sugApplied(song, g)
-      && (song.provenance || {}).accepted !== sugKey(g)));  // accepted, then hand-tweaked
+    const g = suggestionFor(song, key === 'opening' ? i : key === 'confession' ? key : 'sermonsong:' + i);
+    return g && (g.continuation_of !== undefined || sugPending(song, g));
   }).length;
 }
+// Has lyrics to apply that the operator hasn't taken yet (nor taken and then hand-tweaked).
+const sugPending = (song, g) => !!g.sections && !sugApplied(song, g)
+  && (song.provenance || {}).accepted !== sugKey(g);
 // Identifies one suggestion's content, so a later /prep-week re-read counts as pending again.
 const sugKey = g => JSON.stringify([g.song_id, g.arrangement, g.sections.map(c => [c.label, c.lines])]);
 // The song already holds exactly this suggestion's cards and order (survives a save).
@@ -506,6 +513,7 @@ let medleyTab = 0;
 function renderMedley(div) {
   const songs = run.worship_songs || [];
   if (medleyTab >= songs.length) medleyTab = 0;
+  appendApplyAll(div, songs);
   const tabs = document.createElement('div'); tabs.className = 'tabs';
   div.appendChild(tabs);
   // The ＋ tab is appended after the song tabs below, but built here so it also renders when the
@@ -669,14 +677,16 @@ function appendProvRow(sd, song, ref) {
   }
 }
 
-// The /prep-week suggestion for song `ref` (#209) — a medley index, or 'sermonsong:<i>' (looked up
-// in the sidecar's worship_after_sermon list): the record whose ref is this index and whose title
+// The /prep-week suggestion for song `ref` (#209) — a medley index, 'sermonsong:<i>' or 'confession'
+// (looked up in the sidecar's worship_after_sermon / confession_song list): the record whose ref is this index and whose title
 // (as assembled, or as suggested) still matches, else any record matching by title — songs may
 // have been reordered or deleted since the skill ran.
 function suggestionFor(song, ref) {
   const sermon = isSermonRef(ref);
-  const list = (sermon ? suggestions.worship_after_sermon : suggestions.worship_songs) || [];
-  const s = sermon ? +ref.split(':')[1] : ref;
+  const confession = ref === 'confession';
+  const list = (sermon ? suggestions.worship_after_sermon
+    : confession ? suggestions.confession_song : suggestions.worship_songs) || [];
+  const s = sermon ? +ref.split(':')[1] : confession ? 0 : ref;
   const hit = g => [g.run_title, g.title].includes(song.title || '');
   return list.find(g => g.ref === s && hit(g)) || (song.title && list.find(hit)) || null;
 }
@@ -715,7 +725,38 @@ function appendSuggestion(sd, song, s) {
 
 function applySuggestion(s, g) {
   syncFromDom();  // keep unsaved edits to other songs
-  const song = songByRef(s);
+  fillSuggestion(songByRef(s), g);
+  render();
+  showStatus('Claude 제안 적용됨 — 확인 후 저장하세요');
+}
+
+// 찬양 medley: one bar above the song tabs that takes every pending suggestion at once. Songs
+// already taken are skipped, so edits made after accepting one survive. It names the songs whose
+// suggestion carries a note or warning, since those sit on tabs the operator may not open.
+function appendApplyAll(div, songs) {
+  const recs = songs.map((song, s) => suggestionFor(song, s)).filter(g => g && g.sections);
+  if (recs.length < 2) return;  // the song's own 적용 is enough
+  const pending = () => songs.map((song, s) => [song, suggestionFor(song, s)])
+    .filter(([song, g]) => g && sugPending(song, g));
+  const n = pending().length;
+  const check = recs.filter(g => g.note || (g.warnings || []).length).map(g => g.title);
+  const box = annMk('div', 'sugg'), hd = annMk('div', 'sugghd');
+  const all = annMk('button', 'suggapply', n ? '모두 적용' : '모두 적용됨'); all.type = 'button';
+  all.disabled = !n;
+  all.onclick = () => {
+    syncFromDom();
+    const todo = pending();
+    todo.forEach(([song, g]) => fillSuggestion(song, g));
+    render();
+    showStatus('Claude 제안 ' + todo.length + '곡 적용됨 — 확인 후 저장하세요');
+  };
+  hd.append(annMk('span', 'suggtitle', 'Claude 제안'), annMk('span', 'suggmeta', recs.length + '곡'), all);
+  box.appendChild(hd);
+  if (check.length) box.appendChild(annMk('div', 'suggline', '메모 확인: ' + check.join(', ')));
+  div.appendChild(box);
+}
+
+function fillSuggestion(song, g) {
   const prov = song.provenance || {};
   song.title = g.title || song.title;
   song.sections = g.sections.map(c => ({label: c.label, lines: c.lines.slice()}));
@@ -727,8 +768,6 @@ function applySuggestion(s, g) {
   }
   song.candidates = [];
   song.provenance = {...(song.provenance || {}), accepted: sugKey(g)};  // saved with the run
-  render();
-  showStatus('Claude 제안 적용됨 — 확인 후 저장하세요');
 }
 
 // The title <input> backing a song ref — the operator's corrected title is read from the DOM.
@@ -1072,7 +1111,7 @@ function renderLabeledSong(div, ref, libUrl) {
   co.dataset.kind = ref + '-composer'; co.placeholder = '작곡/편곡'; co.value = song.composer || '';
   sd.append(ti, co);
   appendProvRow(sd, song, ref);  // lyric origin badge (#200) + 재검색 (#203)
-  if (isSermonRef(ref)) appendSuggestion(sd, song, ref);  // Claude 제안 from /prep-week (#209)
+  appendSuggestion(sd, song, ref);  // Claude 제안 from /prep-week (#209)
   // Seed unlabeled lyrics as one V1 card so the operator always has something to split/label.
   if (!song.sections || !song.sections.length) {
     song.sections = [{label: 'V1', lines: (song.lines || []).slice()}];
@@ -1113,6 +1152,8 @@ let hymnLabels = [];  // parallel to hymnAll: {verse, label} or null
 function renderHymn(div) {
   div.appendChild(mkInput('hymnNumber', '찬송가 번호', run.offering_hymn_number));
   div.appendChild(mkInput('hymnTitle', '제목', run.offering_hymn_title));
+  const verses = document.createElement('div'); verses.id = 'hymnverses'; verses.className = 'pick hymnverses';
+  div.appendChild(verses);
   const grid = document.createElement('div'); grid.id = 'hymngrid'; grid.className = 'hymngrid';
   div.appendChild(grid);
   const count = document.createElement('div'); count.id = 'hymncount'; count.className = 'hymncount';
@@ -1132,6 +1173,7 @@ function renderHymnGrid() {
   if (!grid) return;
   grid.innerHTML = '';
   const kept = run.offering_hymn_images || [];
+  renderHymnVerses(kept);
   hymnAll.forEach(path => {
     const on = kept.includes(path);
     const cell = document.createElement('div');
@@ -1163,6 +1205,29 @@ function renderHymnGrid() {
   const c = document.getElementById('hymncount');
   if (c) c.textContent = '선택 ' + (run.offering_hymn_images || []).length + ' / ' + hymnAll.length + ' 슬라이드';
   refreshBadge('hymn');
+}
+
+// One button per verse, toggling all of its slides; empty for hymns whose slides have no verse
+// labels (older PPTX layout), where the operator still taps slides one by one.
+const versePages = v => hymnAll.filter((_, i) => (hymnLabels[i] || {}).verse === v);
+function renderHymnVerses(kept) {
+  const host = document.getElementById('hymnverses');
+  host.replaceChildren(...[...new Set(hymnLabels.filter(Boolean).map(l => l.verse))].map(v => {
+    const pages = versePages(v), n = pages.filter(p => kept.includes(p)).length;
+    const all = n === pages.length;
+    const b = document.createElement('button'); b.type = 'button';
+    b.className = all ? 'on' : ''; b.setAttribute('aria-pressed', all ? 'true' : n ? 'mixed' : 'false');
+    b.textContent = v + '절' + (all ? ' ✓' : n ? ' ' + n + '/' + pages.length : '');
+    b.onclick = () => toggleVerse(v);
+    return b;
+  }));
+}
+function toggleVerse(v) {  // a partly kept verse becomes fully kept first
+  const pages = versePages(v), kept = run.offering_hymn_images || [];
+  const drop = pages.every(p => kept.includes(p));
+  run.offering_hymn_images = hymnAll.filter(p => pages.includes(p) ? !drop : kept.includes(p));
+  markEdited('hymn');
+  renderHymnGrid();
 }
 
 function toggleHymn(path) {
