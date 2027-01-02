@@ -1,4 +1,4 @@
-"""Tests for worship_deck.lyrics.linebreak — greedy space splits to fit the lyric banner."""
+"""Tests for worship_deck.lyrics.linebreak — even space splits to fit the lyric banner."""
 
 from __future__ import annotations
 
@@ -22,6 +22,18 @@ def test_split_at_space_keeps_short_line_whole() -> None:
 def test_split_at_space_keeps_overlong_word_whole() -> None:
     word = "가" * 30
     assert L._split_at_space(word, 22) == [word]
+
+
+def test_split_at_space_leaves_no_word_behind() -> None:
+    """The 2027-01-03 deck: filling each part to the cap put 아들 / 주 / 함성 alone on a slide."""
+    for line, want in {
+        "당신은 하늘과 땅의 주 당신은 정의의 아들": ["당신은 하늘과 땅의 주", "당신은 정의의 아들"],
+        "영원한 생명 말씀 당신은 예수 그리스도 주": ["영원한 생명 말씀", "당신은 예수 그리스도 주"],
+        "호산나 다윗의 아들께 호산나 불러 왕 중의 왕": ["호산나 다윗의 아들께", "호산나 불러 왕 중의 왕"],
+        "주의 손과 발되어 세상을 치유하며 주섬기게 하소서": ["주의 손과 발되어 세상을 치유하며", "주섬기게 하소서"],
+        "우리는 듣게 되리 온세상 가득한 승리의 함성": ["우리는 듣게 되리", "온세상 가득한 승리의 함성"],
+    }.items():
+        assert L._split_at_space(line, 22) == want
 
 
 # ---------------------------------------------------------------------------

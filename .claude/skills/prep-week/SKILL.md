@@ -168,10 +168,12 @@ Rules:
     per-pass performer notes (`V(P.John / all)`, `Cx4 (한/영/영/한)`) add no plays.
   - "C Intro" / "Chorus를 Intro로" means the chorus is **sung** first: start the order with `C`.
     "간주", "Chorus반주" and a bare "Intro"/"Outro" are instrumental, with no slides.
+- **`layout`** (optional, per song: `{"label": [lines]}`) sets where lines and slides break. Use it
+  for every section whose slides don't already read well (step 5). It works for library songs too.
 - `marks` is the play-order line as written on the sheet (review shows it beside the
   suggestion).
 
-## 5. Map and check
+## 5. Map, check, and read every slide
 
 ```bash
 $PY apply <date> data/runs/<date>.spec.json
@@ -181,6 +183,30 @@ The report prints every card's lines, the expanded arrangement and any ⚠ warni
 not found or uncertain, an unknown label, an empty order). Fix a warning by switching that
 anchor to a line number from `lines`, then re-run `apply`; the sidecar is overwritten. Check
 each card starts and ends where the sheet's red letters say.
+
+Then **read every `[ … ]` row in the report: each is one slide, exactly as the congregation sees it.**
+No ⚠ does not mean it reads well; the helper only catches leftover words, lines stopping on `…의`
+and overlong lines. gasazip's own line breaks are often poor too. Fix a section with `layout`:
+
+- Two lines per slide; `""` starts a new slide. A line is at most 22 characters, spaces included.
+- **Each line is a whole phrase**, as it is sung (the sheet's slurs, rests and systems show the
+  phrases). Never cut inside one: not `호산나 불러 왕 / 중의 왕`, not `당신은 정의의 / 아들`, not
+  `… 여호와의 영광을 / 인정하는 것이` when `여호와의 영광을 인정하는 것이` fits on one line.
+- **Each slide is a pair that belongs together**: parallel phrases (`당신은 영광의 왕 / 당신은 평강의 왕`),
+  or a clause and its ending. Two short phrases that gasazip joined on one line usually want two lines.
+- **Never leave a word or a fragment alone on a slide.** When a section has an odd number of lines,
+  join two short phrases or split a long one so that the pairs line up. A single line alone is fine
+  only when it is a complete phrase.
+- Only breaks, spacing and punctuation may change (`바다덮음 같이` → `바다 덮음같이`). The helper
+  rejects a layout whose words differ from gasazip's; put word differences in `note`.
+
+```json
+"layout": {"V": ["당신은 영광의 왕", "당신은 평강의 왕", "당신은 하늘과 땅의 주", "당신은 정의의 아들"],
+           "C": ["호산나 다윗의 아들께", "호산나 불러 왕 중의 왕", "높은 하늘엔 영광을", "예수 주 메시야네"]}
+```
+
+Re-run `apply` and read the slides again until every one reads well. A `⚠ 성가대` line is about the
+pasted choir lyrics: there is no suggestion to apply, so name the slide in the hand-off.
 
 ## 6. 교회소식 — wording fixes
 

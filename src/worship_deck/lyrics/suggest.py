@@ -9,6 +9,8 @@ module does everything else, so Claude never types slide text:
 - candidates and canonical lyrics come from gasazip (``online``), re-broken like assemble does;
 - anchors are mapped onto the canonical lines by bigram overlap (``online._bigrams``), scanning
   forward so identical verse openers ("주의 자녀로 산다는 것은" ×4) land on successive verses;
+- an optional per-section ``layout`` (where lines and slides break) is checked to hold exactly the
+  canonical words, and slides that read badly (a lone word, a line cut mid-phrase) are warned about;
 - the play order is expanded (``Cx3`` → ``C C C``, via ``transcribe.parse_arrangement``) and every
   label is checked against the sections.
 
@@ -191,6 +193,44 @@ def map_sections(lines: list[str], spec: list[dict]) -> tuple[list[dict], list[s
     return cards, warnings
 
 
+def _letters(lines: list[str]) -> str:
+    """The lyric text itself: no spacing, punctuation or line breaks."""
+    return re.sub(r"[\W_]+", "", "".join(lines))
+
+
+def apply_layout(cards: list[dict], layout: dict[str, list[str]]) -> tuple[list[dict], list[str]]:
+    """Re-break cards as ``{label: [line, …]}`` says (``""`` forces a new slide). Only spacing,
+    punctuation and breaks may differ from the card's own text; otherwise the card stays as it was."""
+    warnings = []
+    wanted = {k.strip().upper(): v for k, v in layout.items()}
+    out = []
+    for c in cards:
+        lines = wanted.pop(c["label"].upper(), None)
+        if lines is not None and _letters(lines) != _letters(c["lines"]):
+            warnings.append(f"{c['label']}: layout의 가사가 원문과 달라 적용하지 않음")
+            lines = None
+        out.append(c if lines is None else {**c, "lines": _trim([ln.strip() for ln in lines])})
+    if wanted:
+        warnings.append(f"layout에 없는 구간 라벨: {', '.join(wanted)}")
+    return out, warnings
+
+
+def slide_warnings(cards: list[dict]) -> list[str]:
+    """Slides the congregation can't follow: a word or two cut off on its own, a line that stops on
+    "…의", or a line too long for the banner. Mid-phrase cuts in general need a reader (the skill)."""
+    out = []
+    for c in cards:
+        for slide in transcribe.chunk(c["lines"]):
+            shown = " / ".join(slide)
+            if any(len(_letters([ln])) <= 3 for ln in slide):
+                out.append(f"{c['label']}: 한두 단어만 남은 줄 — {shown}")
+            elif any(linebreak.dangling(ln) for ln in slide):
+                out.append(f"{c['label']}: 구절 중간에서 끊긴 줄 — {shown}")
+            elif any(len(ln) > linebreak.MAX_CHARS for ln in slide):
+                out.append(f"{c['label']}: {linebreak.MAX_CHARS}자가 넘는 줄 — {shown}")
+    return out
+
+
 def expand_arrangement(arrangement: str, cards: list[dict]) -> tuple[str, list[str]]:
     """Sheet-style play order → the stored one-label-per-play string, plus unknown-label warnings."""
     known = {c["label"].upper(): c["label"] for c in cards}
@@ -220,7 +260,9 @@ def build_song(spec: dict, run_song: dict) -> dict:
             # Library hit (#204): assemble used the operator-confirmed lines and section labels, so
             # the sheet only has to give this week's play order — no gasazip, no anchors.
             cards = [{"label": c["label"], "lines": list(c["lines"])} for c in run_song["sections"]]
-            arrangement, warnings = expand_arrangement(spec["arrangement"], cards)
+            cards, warnings = apply_layout(cards, spec.get("layout", {}))
+            arrangement, arr_warn = expand_arrangement(spec["arrangement"], cards)
+            warnings += arr_warn + slide_warnings(cards)
             out.update(title=run_song.get("title", ""), sections=cards, lines=sections.flatten(cards),
                        arrangement=arrangement, warnings=warnings)
         return out  # otherwise no song: note only, nothing to apply
@@ -229,6 +271,8 @@ def build_song(spec: dict, run_song: dict) -> dict:
     artist = spec.get("artist") or (prov.get("artist", "") if same else "")
     lines = canonical_lines(str(spec["song_id"]), title, artist)
     cards, warnings = map_sections(lines, spec.get("sections", []))
+    cards, layout_warn = apply_layout(cards, spec.get("layout", {}))
+    warnings += layout_warn + slide_warnings(cards)
     arrangement, arr_warn = expand_arrangement(spec.get("arrangement", ""), cards)
     if not spec.get("title"):  # the run's title is OCR's guess; review keeps it unless we replace it
         arr_warn.append("제목 없음 — spec에 악보의 곡 제목(title)을 넣으세요")
@@ -347,10 +391,16 @@ def main(argv: list[str]) -> int:
                     print(f"  (note only) {s.get('note', '')}")
                     continue
                 for c in s["sections"]:
-                    print(f"  {c['label']}: {' / '.join(ln for ln in c['lines'] if ln.strip())}")
+                    print(f"  {c['label']}:")
+                    for slide in transcribe.chunk(c["lines"]):  # one row per slide, as the room sees it
+                        print(f"    [{' / '.join(slide)}]")
                 print(f"  arrangement: {s['arrangement']}")
                 for w in s["warnings"]:
                     print(f"  ⚠ {w}")
+        # 성가대 is pasted text with nothing to apply, but its slides are cut the same way.
+        choir = store.load(args[0]).choir_song.get("lines") or []
+        for w in slide_warnings([{"label": "성가대", "lines": choir}]):
+            print(f"⚠ {w}")
     else:
         print(__doc__.split("CLI (what the skill runs)::")[1], file=sys.stderr)
         return 2
