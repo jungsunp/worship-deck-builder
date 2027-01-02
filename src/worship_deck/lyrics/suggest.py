@@ -15,7 +15,8 @@ module does everything else, so Claude never types slide text:
 The result goes to a sidecar ``data/runs/<date>.suggest.json`` — never the run file, which every
 review save replaces wholesale (``PUT /runs``). Review shows a "Claude 제안" block per song with
 an apply button; nothing is applied silently. Top-level keys are per review section
-(``worship_songs`` and ``worship_after_sermon`` — the 설교후 찬양 sheets, read the same way — here,
+(``worship_songs``, ``worship_after_sermon`` — the 설교후 찬양 sheets — and ``confession_song`` — the
+고백의 찬양 sheet, a one-entry list — all read the same way here,
 ``announcements`` from ``worship_deck.announce_suggest``), and each step replaces only its own
 (``save_section``).
 
@@ -24,7 +25,7 @@ No API key, no network beyond gasazip: weeks without a Claude session simply hav
 CLI (what the skill runs)::
 
     python -m worship_deck.lyrics.suggest show DATE
-    python -m worship_deck.lyrics.suggest search DATE REF "제목"   # REF: 0, 1, … or s0, s1, … (설교후)
+    python -m worship_deck.lyrics.suggest search DATE REF "제목"   # REF: 0, 1, …; s0, s1, … (설교후); c0 (고백)
     python -m worship_deck.lyrics.suggest lines SONG_ID
     python -m worship_deck.lyrics.suggest apply DATE SPEC.json
 """
@@ -39,6 +40,7 @@ from pathlib import Path
 
 from worship_deck import store
 from worship_deck.lyrics import linebreak, online, sections, transcribe
+from worship_deck.parse.bulletin import ServiceData
 
 _ANCHOR_MIN = 0.6  # share of the anchor's bigrams the start window must contain
 _OWN_MIN = 0.5  # share of the start line's own bigrams found in the anchor
@@ -242,17 +244,28 @@ def build_song(spec: dict, run_song: dict) -> dict:
     return out
 
 
-# Spec/sidecar key → what the run calls it, for messages. Both hold Song-dict lists read from sheets.
-_SONG_SECTIONS = {"worship_songs": "찬양", "worship_after_sermon": "설교후 찬양"}
+# Spec/sidecar key → what the run calls it (for messages), its CLI ref prefix, and its inbox sheets.
+_SONG_SECTIONS = {
+    "worship_songs": ("찬양", "", "sheet-*"),
+    "worship_after_sermon": ("설교후 찬양", "s", "sermonsong*"),
+    "confession_song": ("고백의 찬양", "c", "confession.*"),
+}
+
+
+def _section_songs(run: ServiceData, key: str) -> list[dict]:
+    """A section's run songs as a list: 고백의 찬양 is a single dict, empty when assemble got nothing
+    from its sheet (still ref 0, so the sheet can be suggested for)."""
+    songs = getattr(run, key)
+    return [songs] if isinstance(songs, dict) else songs
 
 
 def apply_spec(service_date: str, spec: dict) -> dict:
-    """Build every song in ``spec`` (찬양 medley and 설교후 찬양) against the stored run and write
+    """Build every song in ``spec`` (찬양 medley, 설교후 찬양, 고백의 찬양) against the stored run and write
     the sidecar. Each section's ``ref`` indexes that section's run songs."""
     run = store.load(service_date)
     doc: dict = {}
-    for key, name in _SONG_SECTIONS.items():
-        run_songs = getattr(run, key)
+    for key, (name, _, _) in _SONG_SECTIONS.items():
+        run_songs = _section_songs(run, key)
         songs = []
         for s in spec.get(key, []):
             ref = int(s["ref"])
@@ -264,11 +277,13 @@ def apply_spec(service_date: str, spec: dict) -> dict:
 
 
 def _run_songs(service_date: str, ref: str) -> tuple[list[dict], int]:
-    """CLI ref → (that section's run songs, index): ``2`` is 찬양 #2, ``s0`` is 설교후 찬양 #0."""
-    run = store.load(service_date)
-    if ref.startswith("s"):
-        return run.worship_after_sermon, int(ref[1:])
-    return run.worship_songs, int(ref)
+    """CLI ref → (that section's run songs, index): ``2`` is 찬양 #2, ``s0`` is 설교후 찬양 #0,
+    ``c0`` is 고백의 찬양."""
+    prefix = ref.rstrip("0123456789")
+    key = next((k for k, (_, p, _) in _SONG_SECTIONS.items() if p == prefix), None)
+    if key is None:
+        raise ValueError(f"unknown ref {ref!r}")
+    return _section_songs(store.load(service_date), key), int(ref[len(prefix):])
 
 
 # ── CLI ───────────────────────────────────────────────────────────────────────
@@ -276,8 +291,8 @@ def _run_songs(service_date: str, ref: str) -> tuple[list[dict], int]:
 
 def _show(service_date: str) -> None:
     run = store.load(service_date)
-    for key, glob, prefix in (("worship_songs", "sheet-*", ""), ("worship_after_sermon", "sermonsong*", "s")):
-        _show_section(key, sorted(Path("data/inbox").glob(glob)), getattr(run, key), prefix)
+    for key, (_, prefix, glob) in _SONG_SECTIONS.items():
+        _show_section(key, sorted(Path("data/inbox").glob(glob)), _section_songs(run, key), prefix)
 
 
 def _show_section(key: str, sheets: list[Path], songs: list[dict], prefix: str) -> None:
@@ -325,7 +340,7 @@ def main(argv: list[str]) -> int:
     elif cmd == "apply" and len(args) == 2:
         doc = apply_spec(args[0], json.loads(Path(args[1]).read_text(encoding="utf-8")))
         print(f"wrote {sidecar_path(args[0])}")
-        for key, prefix in (("worship_songs", ""), ("worship_after_sermon", "s")):
+        for key, (_, prefix, _) in _SONG_SECTIONS.items():
             for s in doc[key]:
                 print(f"ref {prefix}{s['ref']}: {s.get('title') or s['run_title']!r}")
                 if "continuation_of" in s or "sections" not in s:

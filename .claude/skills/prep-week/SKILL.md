@@ -1,6 +1,6 @@
 ---
 name: prep-week
-description: Read this week's band lead sheets (찬양 medley and any 설교후 찬양 sheets) with Claude's own vision and pre-fill the review page's worship-song lyrics — the right gasazip song, section labels (V1/C/B/Ending…) and the play order from the red marks (V/C/B, ×N, X-outs, segues) — then suggest 교회소식 fixes (bulletin typos and spacing, line breaks, shorter wording for items the build would shrink). Writes data/runs/<date>.suggest.json for review to offer behind apply buttons. Use when the user runs /prep-week <date>, or asks to read/prep the week's sheets or announcements after assemble and before review.
+description: Read this week's band lead sheets (찬양 medley, any 설교후 찬양 sheets, and a new 고백의 찬양 sheet) with Claude's own vision and pre-fill the review page's worship-song lyrics — the right gasazip song, section labels (V1/C/B/Ending…) and the play order from the red marks (V/C/B, ×N, X-outs, segues) — then suggest 교회소식 fixes (bulletin typos and spacing, line breaks, shorter wording for items the build would shrink). Writes data/runs/<date>.suggest.json for review to offer behind apply buttons. Use when the user runs /prep-week <date>, or asks to read/prep the week's sheets or announcements after assemble and before review.
 ---
 
 # /prep-week <date> — sheet marks → review suggestions (#209)
@@ -31,10 +31,13 @@ out in each command, shell variables don't persist between calls).
 $PY show <date>
 ```
 
-This lists the inbox sheets (assemble's order) and the run's songs, by `ref`, for two sections:
+This lists the inbox sheets (assemble's order) and the run's songs, by `ref`, for three sections:
 the 찬양 medley (`worship_songs`, refs `0`, `1`, …) and the optional 설교후 찬양
 (`worship_after_sermon`, refs `s0`, `s1`, … — most weeks it is empty; some weeks it has one or
-two songs from `sermonsong-*` sheets). Both sections are read exactly the same way in steps 2–5. For each
+two songs from `sermonsong-*` sheets), and 고백의 찬양 (`confession_song`, ref `c0`). All are read the
+same way in steps 2–5, except that **고백의 찬양 is checked only when `show` lists a `confession.*`
+sheet**: most weeks it repeats a song picked from the library or carried over, with no image, and
+there is nothing to check. For each
 song it shows its `source` (`gasazip`, `library`, or `ocr` for an unresolved song), the gasazip `song_id`, `merged_sheets` (continuation pages assemble already
 folded in), its current sections and arrangement, and the candidates for an unresolved song.
 
@@ -60,7 +63,7 @@ For each sheet, note:
 - Otherwise search with the sheet's real title, then take the best candidate whose lyrics
   agree with the sheet:
   ```bash
-  $PY search <date> <ref> "<title>"     # ref: 0, 1, … for 찬양; s0, s1, … for 설교후 찬양
+  $PY search <date> <ref> "<title>"     # ref: 0, 1, … for 찬양; s0, s1, … for 설교후 찬양; c0 for 고백의 찬양
   ```
 
 `search` shows only the top 5 results, and a matching title is not a matching song: check the
@@ -112,11 +115,27 @@ shape. Its `ref` is the plain index into that section (`s1` in `show` → `"ref"
     "arrangement": "V C C", "marks": "V - Cx2"}]}
 ```
 
+**고백의 찬양**, when it has a sheet, goes in a third list, `confession_song`, with one entry, `"ref": 0`:
+
+```json
+{"worship_songs": [ … ],
+ "confession_song": [
+   {"ref": 0, "song_id": "…", "title": "…", "sheets": ["confession"],
+    "sections": [{"label": "V", "at": 0, "end": 10}, {"label": "C", "at": 11, "end": 15}],
+    "arrangement": "V C", "marks": "", "note": "악보에 순서 표시가 없어 한 번만", "confidence": "medium"}]}
+```
+
+Its sheet is usually a plain published score with no red marks: label the parts yourself, play each
+once in sheet order, and say so in `note`. Compare **every line** with the sheet, because assemble's
+pick can have the right title and a high score but wrong words (하늘 소망, 2027-01-03: `너를 훗날
+맞으시는` for the sheet's `넓은 품 날 안으시는`). Take the version closest to the sheet and quote any
+words that still differ in `note`. Leave the list out when there is no `confession.*` sheet.
+
 Leave `worship_after_sermon` out (or `[]`) when the run has no 설교후 찬양. A 설교후 찬양 that was
 typed rather than uploaded (no `sermonsong-*` sheet, no badge source) has no sheet to read: skip it.
 
 Rules:
-- **One entry per run song (`ref`)**, 찬양 and 설교후 찬양 alike. A song that was not found gets
+- **One entry per run song (`ref`)**, 찬양 and 설교후 찬양 alike, plus 고백의 찬양 when it has a sheet. A song that was not found gets
   a note-only entry (no `song_id`, no `sections`), so review still shows a "Claude 제안" block
   saying why there is nothing to apply:
   `{"ref": 0, "sheets": ["sermonsong-1"], "marks": "…", "note": "gasazip에 없는 곡 — 가사를 직접 입력하세요"}`.
@@ -223,10 +242,12 @@ Re-running replaces only the 교회소식 suggestions; the lyric ones stay.
 
 ## 7. Hand off
 
-Tell the operator, per song (찬양, then 설교후 찬양, including any with no suggestion): the
+Tell the operator, per song (찬양, then 설교후 찬양, then 고백의 찬양 if it had a sheet, including any with no suggestion): the
 suggested song (and whether it differs from assemble's pick), the play order, and anything
 uncertain. For 교회소식, one line per item: what would change and
-why. Then: open review, tap **적용** on each "Claude 제안" block, check, and **저장**. In
+why. Then: open review, tap **모두 적용** above the 찬양 songs and **적용** on the other "Claude 제안"
+blocks, check, and **저장**. In
 교회소식, **모두 적용** takes every edit except the 선택 (style) ones, which each need their own
-**적용**. Nothing is applied until they do. The weekly pipeline does not depend on this skill:
+**적용**. For a new 고백의 찬양, also suggest **라이브러리에 저장** once it is polished, so a repeat week
+can pick it on the home page. Nothing is applied until they do. The weekly pipeline does not depend on this skill:
 without a sidecar, review works exactly as before.

@@ -190,6 +190,35 @@ def test_apply_spec_covers_sermonsongs(tmp_path, monkeypatch) -> None:
         S.apply_spec("2026-11-15", {"worship_after_sermon": [{"ref": 2, "song_id": "7"}]})
 
 
+def test_apply_spec_covers_confession(tmp_path, monkeypatch) -> None:
+    """고백의 찬양 is one song dict in the run; its suggestion is a one-entry list with ref 0."""
+    monkeypatch.setattr(store, "RUNS_DIR", tmp_path / "runs")
+    monkeypatch.setattr(S, "canonical_lines", lambda *a: ["가", "나", "", "다"])
+    spec = {"confession_song": [
+        {"ref": 0, "song_id": "7", "title": "하늘 소망",
+         "sections": [{"label": "V", "at": 0}, {"label": "C", "at": 3}], "arrangement": "V C"},
+    ]}
+    store.save("2027-01-03", ServiceData(confession_song={"title": "하늘 소", "provenance": {}}))
+    (rec,) = S.apply_spec("2027-01-03", spec)["confession_song"]
+    assert rec["run_title"] == "하늘 소" and rec["title"] == "하늘 소망" and rec["arrangement"] == "V C"
+    store.save("2027-01-10", ServiceData())  # OCR got nothing from the sheet: still suggestible
+    (rec,) = S.apply_spec("2027-01-10", spec)["confession_song"]
+    assert rec["run_title"] == ""
+    # a spec without it clears an earlier suggestion
+    assert S.apply_spec("2027-01-10", {})["confession_song"] == []
+
+
+def test_cli_refs_pick_the_section(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(store, "RUNS_DIR", tmp_path / "runs")
+    store.save("2027-01-03", ServiceData(
+        worship_songs=[{"title": "a"}], worship_after_sermon=[{"title": "b"}], confession_song={"title": "c"},
+    ))
+    got = [songs[i]["title"] for songs, i in (S._run_songs("2027-01-03", r) for r in ("0", "s0", "c0"))]
+    assert got == ["a", "b", "c"]
+    with pytest.raises(ValueError):
+        S._run_songs("2027-01-03", "x0")
+
+
 def test_missing_title_warns(monkeypatch) -> None:
     """Without the sheet's title, review would keep OCR's misread one — say so."""
     monkeypatch.setattr(S, "canonical_lines", lambda *a: ["가", "나"])
