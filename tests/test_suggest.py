@@ -208,6 +208,30 @@ def test_apply_spec_covers_confession(tmp_path, monkeypatch) -> None:
     assert S.apply_spec("2027-01-10", {})["confession_song"] == []
 
 
+def test_layout_moves_breaks_but_never_words(monkeypatch) -> None:
+    monkeypatch.setattr(S, "canonical_lines", lambda *a: ["당신은 영광의 왕 당신은 평강의 왕", "당신은 정의의", "아들."])
+    spec = {"ref": 0, "song_id": "7", "title": "곡", "sections": [{"label": "V", "at": 0}], "arrangement": "V"}
+    rec = S.build_song(spec, {})
+    assert rec["warnings"] == ["V: 구절 중간에서 끊긴 줄 — 당신은 영광의 왕 당신은 평강의 왕 / 당신은 정의의",
+                               "V: 한두 단어만 남은 줄 — 아들."]
+    good = ["당신은 영광의 왕", "당신은 평강의 왕", "", "당신은 정의의 아들"]
+    rec = S.build_song({**spec, "layout": {"v": good}}, {})
+    assert rec["sections"] == [{"label": "V", "lines": good}] and rec["warnings"] == []
+    # changed words: refused, the canonical lines stay
+    rec = S.build_song({**spec, "layout": {"V": ["당신은 사랑의 왕"], "B": ["가"]}}, {})
+    assert rec["sections"][0]["lines"][2] == "아들."
+    assert "V: layout의 가사가 원문과 달라 적용하지 않음" in rec["warnings"]
+    assert "layout에 없는 구간 라벨: B" in rec["warnings"]
+
+
+def test_layout_on_a_library_song() -> None:
+    run = {"title": "곡", "provenance": {"source": "library"},
+           "sections": [{"label": "C", "lines": ["주 나의 사랑 나의", "왕"]}]}
+    rec = S.build_song({"ref": 0, "arrangement": "Cx2", "layout": {"C": ["주 나의 사랑", "나의 왕"]}}, run)
+    assert rec["lines"] == ["주 나의 사랑", "나의 왕"] and rec["arrangement"] == "C C"
+    assert rec["warnings"] == ["C: 한두 단어만 남은 줄 — 주 나의 사랑 / 나의 왕"]
+
+
 def test_cli_refs_pick_the_section(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(store, "RUNS_DIR", tmp_path / "runs")
     store.save("2027-01-03", ServiceData(
@@ -221,7 +245,7 @@ def test_cli_refs_pick_the_section(tmp_path, monkeypatch) -> None:
 
 def test_missing_title_warns(monkeypatch) -> None:
     """Without the sheet's title, review would keep OCR's misread one — say so."""
-    monkeypatch.setattr(S, "canonical_lines", lambda *a: ["가", "나"])
+    monkeypatch.setattr(S, "canonical_lines", lambda *a: ["가나다라", "마바사아"])
     rec = S.build_song({"ref": 0, "song_id": "100", "sections": [{"label": "V1", "at": 0}],
                         "arrangement": "V1"}, {"title": "괴 난 밤", "provenance": {}})
     assert rec["title"] == "" and rec["warnings"] == ["제목 없음 — spec에 악보의 곡 제목(title)을 넣으세요"]
@@ -239,10 +263,10 @@ def test_library_song_needs_only_the_play_order(monkeypatch) -> None:
     monkeypatch.setattr(httpx, "get", lambda *a, **kw: pytest.fail("no network for a library song"))
     run_song = {
         "title": "곡", "provenance": {"source": "library", "slug": "곡"},
-        "sections": [{"label": "V1", "lines": ["가"]}, {"label": "C", "lines": ["나"]}],
+        "sections": [{"label": "V1", "lines": ["가나다라"]}, {"label": "C", "lines": ["마바사아"]}],
     }
     rec = S.build_song({"ref": 0, "arrangement": "V1 Cx2 TAG", "marks": "V1 - Cx2"}, run_song)
-    assert rec["arrangement"] == "V1 C C" and rec["lines"] == ["가", "", "나"]
+    assert rec["arrangement"] == "V1 C C" and rec["lines"] == ["가나다라", "", "마바사아"]
     assert [c["label"] for c in rec["sections"]] == ["V1", "C"] and "song_id" not in rec
     assert rec["warnings"] == ["진행 순서에 없는 구간 라벨: TAG"]
     # No arrangement given → a note-only record, nothing for review to apply.
